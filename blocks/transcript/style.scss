@@ -36,4 +36,10 @@
 	&__sentence.is-current {
 		background: color-mix(in srgb, currentColor 14%, transparent);
 	}
+
+	// The word being spoken, inside the highlighted sentence.
+	&__word.is-current {
+		background: color-mix(in srgb, currentColor 30%, transparent);
+		border-radius: 3px;
+	}
 }

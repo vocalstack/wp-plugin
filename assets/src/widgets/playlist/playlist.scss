@@ -1,0 +1,52 @@
+/** Playlist widget. Custom properties come from base.scss. */
+
+:where(.vocalstack-playlist__items) {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+:where(.vocalstack-playlist__item + .vocalstack-playlist__item) {
+	border-top: 1px solid var(--vocalstack-border);
+}
+
+:where(.vocalstack-playlist__play) {
+	display: flex;
+	gap: 1em;
+	align-items: baseline;
+	justify-content: space-between;
+	width: 100%;
+	padding: 0.65em 0.75em;
+	border: 0;
+	border-left: 3px solid transparent;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+:where(.vocalstack-playlist__play:hover, .vocalstack-playlist__play:focus-visible) {
+	background: var(--vocalstack-surface);
+}
+
+:where(.vocalstack-playlist__play:focus-visible) {
+	outline: 2px solid var(--vocalstack-focus);
+	outline-offset: -2px;
+}
+
+:where(.vocalstack-playlist__play[aria-current]) {
+	border-left-color: var(--vocalstack-accent);
+	background: var(--vocalstack-highlight);
+	font-weight: 600;
+}
+
+:where(.vocalstack-playlist__meta) {
+	flex: none;
+	color: var(--vocalstack-muted);
+	font-family: var(--vocalstack-mono);
+	font-size: 0.8em;
+	font-weight: 400;
+}

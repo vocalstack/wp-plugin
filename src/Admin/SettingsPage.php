@@ -54,6 +54,7 @@ final class SettingsPage {
 				'schema'        => Widgets::schema(),
 				'maxUploadSize' => (int) wp_max_upload_size(),
 				'previewUrl'    => WidgetPreview::url(),
+				'autoSummary'   => (bool) Settings::get( 'summary' ),
 				// The outcome of a one-click Connect this administrator just came back from.
 				'connectNotice' => Connect::take_notice(),
 			)

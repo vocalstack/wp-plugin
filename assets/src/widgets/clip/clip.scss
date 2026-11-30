@@ -1,0 +1,30 @@
+/** Clip widget. Custom properties come from base.scss. */
+
+:where(.vocalstack-clip) {
+	margin: 0;
+}
+
+:where(.vocalstack-clip__quote) {
+	margin: 0;
+	padding: 0 0 0 1em;
+	border: 0;
+	border-left: 3px solid var(--vocalstack-accent);
+	font-size: 1.1em;
+	line-height: 1.6;
+}
+
+:where(.vocalstack-clip__quote:empty) {
+	display: none;
+}
+
+:where(.vocalstack-clip__caption) {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75em;
+	align-items: center;
+}
+
+:where(.vocalstack-clip__cite) {
+	color: var(--vocalstack-muted);
+	font-style: normal;
+}

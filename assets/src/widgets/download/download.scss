@@ -1,0 +1,18 @@
+/** Download widget. Custom properties come from base.scss. */
+
+:where(.vocalstack-download__links) {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+// A link, so the theme's link colour would win over the button's: one class of specificity keeps it readable.
+.vocalstack-download__link,
+.vocalstack-download__link:visited,
+.vocalstack-download__link:hover {
+	color: var(--vocalstack-accent-text);
+	text-decoration: none;
+}

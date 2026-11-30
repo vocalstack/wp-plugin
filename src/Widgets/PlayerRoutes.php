@@ -131,6 +131,9 @@ final class PlayerRoutes {
 		if ( ! $vs ) {
 			return new \WP_Error( 'vocalstack_not_connected', __( 'This player is not set up yet.', 'vocalstack' ), array( 'status' => 503 ) );
 		}
+		if ( ! self::still_published( $vs, $widget ) ) {
+			return new \WP_Error( 'vocalstack_not_published', __( 'This transcription is no longer available.', 'vocalstack' ), array( 'status' => 404 ) );
+		}
 		$id     = (string) $widget['id'];
 		$source = (string) ( $widget['source'] ?? '' );
 		try {
@@ -158,6 +161,22 @@ final class PlayerRoutes {
 	}
 
 	/**
+	 * A player opened from a search hit or a playlist item carries the tag it was
+	 * found under: it plays only while the transcription still carries that tag
+	 * and the site still publishes it. Any other player has no such condition.
+	 *
+	 * @param VocalStack           $vs     The client.
+	 * @param array<string, mixed> $widget The player's signed options.
+	 */
+	private static function still_published( VocalStack $vs, array $widget ): bool {
+		$tag = (string) ( $widget['tag'] ?? '' );
+		if ( '' === $tag || 'transcription' !== ( $widget['source'] ?? '' ) ) {
+			return true;
+		}
+		return Library::tagged( $vs, (string) $widget['id'], Library::tag_id( $tag ) );
+	}
+
+	/**
 	 * A finished transcription: its audio URL and transcript. Cached a few minutes.
 	 *
 	 * A player saved before 0.4.0 may name a recording id: VocalStack no longer
@@ -167,7 +186,7 @@ final class PlayerRoutes {
 	 * @param string     $id Transcription id.
 	 * @return array<string, mixed>
 	 */
-	private static function transcription( VocalStack $vs, string $id ): array {
+	public static function transcription( VocalStack $vs, string $id ): array {
 		$cache = 'vocalstack_player_' . md5( $id );
 		$hit   = get_transient( $cache );
 		if ( is_array( $hit ) ) {
@@ -345,6 +364,9 @@ final class PlayerRoutes {
 		$vs     = Plugin::sdk();
 		if ( ! $vs ) {
 			return new \WP_Error( 'vocalstack_not_connected', __( 'This player is not set up yet.', 'vocalstack' ), array( 'status' => 503 ) );
+		}
+		if ( ! self::still_published( $vs, $widget ) ) {
+			return new \WP_Error( 'vocalstack_not_published', __( 'This transcription is no longer available.', 'vocalstack' ), array( 'status' => 404 ) );
 		}
 		try {
 			if ( 'broadcast' === $source ) {

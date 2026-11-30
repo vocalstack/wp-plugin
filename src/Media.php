@@ -241,6 +241,7 @@ final class Media {
 	 */
 	public static function save_transcript( int $id, array $transcript, ?string $requested = null ): void {
 		$sentences = array();
+		$words     = Text::words( $transcript );
 		$languages = array();
 		$speakers  = array();
 		foreach ( (array) ( $transcript['sentences'] ?? array() ) as $s ) {
@@ -259,7 +260,8 @@ final class Media {
 				'end'     => round( (float) $s['end'], 2 ),
 				'speaker' => (int) ( $s['speaker'] ?? 0 ),
 				'text'    => trim( (string) $s['text'] ),
-			);
+				// `[start, end, text]` per word, where VocalStack timed them: the player highlights the word being spoken.
+			) + ( isset( $s['sentenceId'], $words[ (int) $s['sentenceId'] ] ) ? array( 'words' => $words[ (int) $s['sentenceId'] ] ) : array() );
 		}
 		// wp_slash: update_post_meta unslashes, which would eat backslashes in the text.
 		update_post_meta( $id, self::SENTENCES, wp_slash( $sentences ) );

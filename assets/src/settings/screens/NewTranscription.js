@@ -3,22 +3,30 @@
  * or a live stream VocalStack pulls.
  */
 import apiFetch from '@wordpress/api-fetch';
-import { Button, FormFileUpload, Modal, Notice, RadioControl, SelectControl, TextControl } from '@wordpress/components';
+import { Button, FormFileUpload, Modal, Notice, RadioControl, SelectControl, TextControl, ToggleControl } from '@wordpress/components';
 import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { languageOptions, loadLinks, SPEAKER_OPTIONS, useLanguages } from '../lib/account';
 import { errorMessage, seg, vs, wp } from '../lib/api';
-import { maxUploadSize } from '../lib/config';
+import config, { maxUploadSize } from '../lib/config';
 import { navigate } from '../lib/router';
 import { bytes } from '../lib/format';
 import { ErrorNotice } from '../components/ui';
 import LiveRecorder from '../components/LiveRecorder';
 import { canCaptureTab, requestStream } from '../../widgets/shared/capture';
 
-function settingsOf( language, speakers ) {
+function settingsOf( language, speakers, summary = false ) {
 	const settings = { speakerLabels: speakers };
 	if ( language ) settings.spokenLanguage = language;
+	if ( summary ) Object.assign( settings, { summary: true, title: true } );
 	return settings;
+}
+
+/** `1:30`, `90` or `1:02:03` as seconds; null when empty or not a time. */
+export function seconds( text ) {
+	const parts = String( text ?? '' ).trim().split( ':' );
+	if ( ! parts[ 0 ] || parts.length > 3 || parts.some( ( p ) => ! /^\d+(\.\d+)?$/.test( p ) ) ) return null;
+	return parts.reduce( ( total, p ) => total * 60 + parseFloat( p ), 0 );
 }
 
 export default function NewTranscription( { onClose, onCreated } ) {
@@ -34,6 +42,11 @@ export default function NewTranscription( { onClose, onCreated } ) {
 	const [ busy, setBusy ] = useState( '' );
 	const [ error, setError ] = useState( '' );
 	const [ recording, setRecording ] = useState( null );
+	const [ summary, setSummary ] = useState( Boolean( config.autoSummary ) );
+	const [ from, setFrom ] = useState( '' );
+	const [ to, setTo ] = useState( '' );
+	// The transcription this account already has of the link, once found.
+	const [ existing, setExisting ] = useState( null );
 
 	const tooBig = file && maxUploadSize && file.size > maxUploadSize;
 
@@ -74,17 +87,33 @@ export default function NewTranscription( { onClose, onCreated } ) {
 		}
 	};
 
-	const fromLink = async () => {
+	const fromLink = async ( again = false ) => {
+		const startS = seconds( from );
+		const endS = seconds( to );
+		if ( ( from.trim() && startS === null ) || ( to.trim() && endS === null ) || ( startS !== null && endS !== null && endS <= startS ) ) {
+			setError( __( 'Write the part to transcribe as times, such as 1:30 and 12:00, the end after the start.', 'vocalstack' ) );
+			return;
+		}
 		setBusy( 'link' );
 		setError( '' );
 		try {
+			if ( ! again ) {
+				// Transcribing a link twice is paid twice: say so when this account already has it.
+				const found = await vs( 'transcriptions/lookup', { query: { url: url.trim() } } ).catch( () => null );
+				if ( found?.transcription ) {
+					setExisting( found.transcription );
+					setBusy( '' );
+					return;
+				}
+			}
+			const part = { ...( startS !== null ? { startS } : {} ), ...( endS !== null ? { endS } : {} ) };
 			const urls = probe?.media?.length ? probe.media.map( ( m ) => m.url ?? m ) : [ url.trim() ];
 			let first = null;
 			for ( const u of urls ) {
 				const t = await vs( 'transcriptions', {
 					method: 'POST',
 					idempotent: true,
-					data: { url: u, ...( name ? { name } : {} ), settings: settingsOf( language, speakers ) },
+					data: { url: u, ...( name ? { name } : {} ), ...part, settings: settingsOf( language, speakers, summary ) },
 				} );
 				first ??= t.id;
 			}
@@ -121,7 +150,7 @@ export default function NewTranscription( { onClose, onCreated } ) {
 				data: {
 					name: name || __( 'Live transcription', 'vocalstack' ),
 					source: fromBrowser ? { kind: 'mic' } : { kind: 'stream', url: url.trim() },
-					settings: settingsOf( language, speakers ),
+					settings: settingsOf( language, speakers, summary ),
 				},
 			} );
 			const grant = await vs( `transcriptions/${ seg( t.id ) }/start`, { method: 'POST', idempotent: true, data: {} } );
@@ -204,6 +233,7 @@ export default function NewTranscription( { onClose, onCreated } ) {
 							onChange={ ( v ) => {
 								setUrl( v );
 								setProbe( null );
+								setExisting( null );
 							} }
 							placeholder="https://"
 							help={ __( 'A file’s address, or a page VocalStack can read media from, such as YouTube.', 'vocalstack' ) }
@@ -219,7 +249,20 @@ export default function NewTranscription( { onClose, onCreated } ) {
 						</Notice>
 					) }
 					{ probe?.error && <Notice status="warning" isDismissible={ false }>{ probe.error }</Notice> }
+					{ existing && (
+						<Notice status="info" isDismissible={ false }>
+							{ /* translators: %s: the transcription's name */ sprintf( __( 'You already have a transcription of this link: %s. Transcribing it again is billed again.', 'vocalstack' ), existing.name ) }{ ' ' }
+							<Button variant="link" onClick={ () => onCreated( existing.id ) }>
+								{ __( 'Open it', 'vocalstack' ) }
+							</Button>
+						</Notice>
+					) }
+					<div className="vsa-grid-2">
+						<TextControl label={ __( 'From (optional)', 'vocalstack' ) } value={ from } onChange={ setFrom } placeholder="0:00" help={ __( 'Transcribe only a part: you pay for that part.', 'vocalstack' ) } __nextHasNoMarginBottom />
+						<TextControl label={ __( 'To (optional)', 'vocalstack' ) } value={ to } onChange={ setTo } placeholder={ __( 'the end', 'vocalstack' ) } __nextHasNoMarginBottom />
+					</div>
 					{ common }
+					<ToggleControl label={ __( 'Write a title and summary', 'vocalstack' ) } checked={ summary } onChange={ setSummary } __nextHasNoMarginBottom />
 				</div>
 			) }
 
@@ -266,8 +309,8 @@ export default function NewTranscription( { onClose, onCreated } ) {
 					</Button>
 				) }
 				{ kind === 'link' && (
-					<Button variant="primary" disabled={ ! url.trim() || Boolean( busy ) } isBusy={ busy === 'link' } onClick={ fromLink }>
-						{ __( 'Transcribe', 'vocalstack' ) }
+					<Button variant="primary" disabled={ ! url.trim() || Boolean( busy ) } isBusy={ busy === 'link' } onClick={ () => fromLink( Boolean( existing ) ) }>
+						{ existing ? __( 'Transcribe again', 'vocalstack' ) : __( 'Transcribe', 'vocalstack' ) }
 					</Button>
 				) }
 				{ kind === 'live' && (

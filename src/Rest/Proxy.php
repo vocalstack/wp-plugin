@@ -10,6 +10,7 @@ namespace VocalStack\WP\Rest;
 use VocalStack\Http\ConnectionException;
 use VocalStack\WP\Settings;
 use VocalStack\WP\Transcriber\WpHttpClient;
+use VocalStack\WP\Widgets\Library;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -36,12 +37,15 @@ final class Proxy {
 		'GET'    => array(
 			'me',
 			'billing',
+			'billing/usage',
 			'languages',
+			'tags',
 			'realtime/capabilities',
 			// The account's RTMP ingest, for the Live tab's streaming-software source.
 			'rtmp',
 			'transcriptions',
 			'transcriptions/probe',
+			'transcriptions/lookup',
 			'transcriptions/{id}',
 			'transcriptions/{id}/share-links',
 			'transcriptions/{id}/transcript',
@@ -59,6 +63,9 @@ final class Proxy {
 			'broadcasts/{id}/audio-sources/{id}/check',
 		),
 		'POST'   => array(
+			'tags',
+			'tags/{id}/transcriptions',
+			'corrections/{id}/revert',
 			'transcriptions',
 			'transcriptions/live',
 			'transcriptions/{id}/archive',
@@ -85,6 +92,7 @@ final class Proxy {
 			'broadcasts/{id}/share-links',
 		),
 		'PATCH'  => array(
+			'tags/{id}',
 			'transcriptions/{id}',
 			'broadcasts/{id}',
 			'share-links/{id}',
@@ -94,6 +102,7 @@ final class Proxy {
 			'transcriptions/{id}/appearances/{id}',
 		),
 		'DELETE' => array(
+			'tags/{id}',
 			'transcriptions/{id}/broadcasts/{id}',
 			'broadcasts/{id}/audio-sources/{id}',
 			'share-links/{id}',
@@ -206,6 +215,13 @@ final class Proxy {
 			'contentType' => $type,
 			'body'        => $response->body,
 		);
+		if ( 'GET' !== $method && $response->status < 400 ) {
+			// A tag, a correction, a summary or an archive changes what the public widgets show: they read it fresh.
+			Library::flush();
+			if ( preg_match( '#^transcriptions/(' . self::ID . ')#', $path, $m ) ) {
+				delete_transient( 'vocalstack_player_' . md5( $m[1] ) );
+			}
+		}
 		// 401 from VocalStack is the site's key, not the admin's session: don't let the browser read it as a logout.
 		$status = 401 === $response->status ? 424 : $response->status;
 		$out    = new \WP_REST_Response( $data, $status );

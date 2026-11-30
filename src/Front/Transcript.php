@@ -112,7 +112,12 @@ final class Transcript {
 					$html .= sprintf( '<button type="button" class="vocalstack-transcript__time" data-start="%s">%s</button> ', esc_attr( (string) $first['start'] ), esc_html( Text::clock( $first['start'] ) ) );
 				}
 				foreach ( $paragraph as $s ) {
-					$html .= sprintf( '<span class="vocalstack-transcript__sentence" data-start="%s" data-end="%s">%s</span> ', esc_attr( (string) $s['start'] ), esc_attr( (string) $s['end'] ), esc_html( $s['text'] ) );
+					$inner = '';
+					// Timed words each get an element, so the script can highlight the one being spoken.
+					foreach ( (array) ( $s['words'] ?? array() ) as $i => $word ) {
+						$inner .= ( $i ? ' ' : '' ) . sprintf( '<span class="vocalstack-transcript__word" data-start="%s">%s</span>', esc_attr( (string) $word[0] ), esc_html( (string) $word[2] ) );
+					}
+					$html .= sprintf( '<span class="vocalstack-transcript__sentence" data-start="%s" data-end="%s">%s</span> ', esc_attr( (string) $s['start'] ), esc_attr( (string) $s['end'] ), '' !== $inner ? $inner : esc_html( $s['text'] ) );
 				}
 				$html .= '</p>';
 			}

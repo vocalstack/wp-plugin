@@ -7,7 +7,8 @@ import { Button, Card, CardBody, CardHeader, CheckboxControl, Notice, RadioContr
 import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { addQueryArgs } from '@wordpress/url';
-import { languageOptions, useLanguages } from '../lib/account';
+import { languageOptions, useLanguages, usePublicTags, useTags } from '../lib/account';
+import { navigate } from '../lib/router';
 import { vs, wp } from '../lib/api';
 import { previewUrl, widgetSchema } from '../lib/config';
 import { CopyField, PageHeader } from '../components/ui';
@@ -20,11 +21,16 @@ const TRANSCRIPT_SCHEMA = {
 	speakers: { default: true, type: 'bool' },
 };
 
-const TYPES = [
+export const TYPES = [
 	{ value: 'player', label: __( 'Audio player', 'vocalstack' ), help: __( 'Plays a Media Library file, a VocalStack transcription or a live broadcast, with its transcript.', 'vocalstack' ) },
 	{ value: 'record', label: __( 'Record button', 'vocalstack' ), help: __( 'Visitors record from their microphone or a browser tab, or start your stream, and see the transcript appear live. Billed to your VocalStack account.', 'vocalstack' ) },
 	{ value: 'upload', label: __( 'Upload button', 'vocalstack' ), help: __( 'Visitors upload audio or video; it is saved in your Media Library and transcribed. Billed to your VocalStack account.', 'vocalstack' ) },
 	{ value: 'transcript', label: __( 'Transcript', 'vocalstack' ), help: __( 'The transcript of a Media Library file, with click-to-seek.', 'vocalstack' ) },
+	{ value: 'search', label: __( 'Search', 'vocalstack' ), help: __( 'Visitors search what was said in the transcriptions that carry a tag, and play a result from the line that was found. Only tagged transcriptions can be found.', 'vocalstack' ) },
+	{ value: 'playlist', label: __( 'Playlist', 'vocalstack' ), help: __( 'Lists the transcriptions that carry a tag, newest first, and plays one at a time with its transcript.', 'vocalstack' ) },
+	{ value: 'summary', label: __( 'Summary', 'vocalstack' ), help: __( 'VocalStack’s title and summary of one transcription, as show notes. Write the summary first, on the transcription’s Summary tab.', 'vocalstack' ) },
+	{ value: 'download', label: __( 'Transcript download', 'vocalstack' ), help: __( 'Links that download the transcript as text, subtitles or PDF.', 'vocalstack' ) },
+	{ value: 'clip', label: __( 'Clip', 'vocalstack' ), help: __( 'A quoted stretch of a transcription with a button that plays just that part.', 'vocalstack' ) },
 ];
 
 const LABELS = {
@@ -44,7 +50,24 @@ const LABELS = {
 	maxUploadMb: __( 'Largest file (MB)', 'vocalstack' ),
 	player: __( 'Show a player', 'vocalstack' ),
 	languages: __( 'Listening languages', 'vocalstack' ),
+	tag: __( 'Tag', 'vocalstack' ),
+	placeholder: __( 'Placeholder', 'vocalstack' ),
+	meaning: __( 'Also search by meaning', 'vocalstack' ),
+	limit: __( 'How many to show', 'vocalstack' ),
+	heading: __( 'Show the title', 'vocalstack' ),
+	formats: __( 'Formats', 'vocalstack' ),
+	start: __( 'From', 'vocalstack' ),
+	end: __( 'To', 'vocalstack' ),
+	cite: __( 'Who is quoted', 'vocalstack' ),
 };
+
+const FORMATS = [
+	[ 'txt', __( 'Text', 'vocalstack' ) ],
+	[ 'md', __( 'Markdown', 'vocalstack' ) ],
+	[ 'srt', __( 'Subtitles (SRT)', 'vocalstack' ) ],
+	[ 'vtt', __( 'Subtitles (WebVTT)', 'vocalstack' ) ],
+	[ 'pdf', __( 'PDF', 'vocalstack' ) ],
+];
 
 const ENUM_LABELS = {
 	'': __( 'Site default', 'vocalstack' ),
@@ -65,7 +88,42 @@ const HELP = {
 	maxUploadMb: __( '0 uses the site’s ceiling. A widget can only lower it.', 'vocalstack' ),
 	languages: __( 'Empty offers the site’s languages (Settings → Display). To offer fewer, list their codes, such as es,fr.', 'vocalstack' ),
 	access: __( 'A widget can only be stricter than the site’s setting. Recording always needs a logged-in user.', 'vocalstack' ),
+	meaning: __( 'Finds lines that say it in other words, in any language. Pay-as-you-go accounts get 60 such searches an hour; the site uses at most 40.', 'vocalstack' ),
+	limit: __( '0 uses the default.', 'vocalstack' ),
+	start: __( 'A time in the audio, such as 1:30.', 'vocalstack' ),
+	end: __( 'A time in the audio, such as 1:52. A clip needs one.', 'vocalstack' ),
 };
+
+/** Whether a widget has what it needs to show something. */
+export function ready( type, values ) {
+	if ( type === 'search' || type === 'playlist' ) return Boolean( values.tag );
+	if ( type === 'record' || type === 'upload' ) return true;
+	if ( type === 'clip' ) return Boolean( values.id && values.end );
+	return Boolean( values.id );
+}
+
+function TagPicker( { value, onChange } ) {
+	const published = usePublicTags();
+	const tags = useTags().filter( ( t ) => published.includes( t.id ) );
+	return (
+		<>
+			<SelectControl
+				label={ LABELS.tag }
+				value={ value }
+				options={ [ { value: '', label: __( 'Choose a tag…', 'vocalstack' ) }, ...tags.map( ( t ) => ( { value: t.name, label: t.name } ) ) ] }
+				onChange={ onChange }
+				help={ __( 'Only the transcriptions that carry this tag are shown. Tag a transcription on its page under Transcriptions.', 'vocalstack' ) }
+				__nextHasNoMarginBottom
+			/>
+			<p className="vsa-muted">
+				{ tags.length ? __( 'These are the tags the site publishes.', 'vocalstack' ) : __( 'The site publishes no tags yet.', 'vocalstack' ) }{ ' ' }
+				<Button variant="link" onClick={ () => navigate( '/settings/widgets' ) }>
+					{ __( 'Choose published tags', 'vocalstack' ) }
+				</Button>
+			</p>
+		</>
+	);
+}
 
 const snake = ( key ) => key.replace( /[A-Z]/g, ( c ) => `_${ c.toLowerCase() }` );
 
@@ -183,7 +241,7 @@ function SourcesField( { value, onChange } ) {
 	);
 }
 
-function Field( { type, name, spec, value, values, onChange, roles, languages } ) {
+export function Field( { type, name, spec, value, values, onChange, roles, languages } ) {
 	const label = LABELS[ name ] ?? name;
 	const help = HELP[ name ];
 	if ( name === 'id' ) {
@@ -191,6 +249,25 @@ function Field( { type, name, spec, value, values, onChange, roles, languages } 
 		return <VocalStackPicker kind={ values.source } value={ value } onChange={ onChange } />;
 	}
 	if ( name === 'sources' ) return <SourcesField value={ value } onChange={ onChange } />;
+	// A player's `tag` is set by the server for the players search and playlist open.
+	if ( name === 'tag' ) return type === 'player' ? null : <TagPicker value={ value } onChange={ onChange } />;
+	if ( name === 'formats' ) {
+		const list = String( value || '' ).split( ',' ).filter( Boolean );
+		return (
+			<fieldset className="vsa-fieldset">
+				<legend>{ label }</legend>
+				{ FORMATS.map( ( [ format, text ] ) => (
+					<CheckboxControl
+						key={ format }
+						label={ text }
+						checked={ list.includes( format ) }
+						onChange={ ( on ) => onChange( FORMATS.map( ( [ f ] ) => f ).filter( ( f ) => ( f === format ? on : list.includes( f ) ) ).join( ',' ) ) }
+						__nextHasNoMarginBottom
+					/>
+				) ) }
+			</fieldset>
+		);
+	}
 	if ( name === 'language' ) {
 		return <SelectControl label={ label } value={ value } options={ languageOptions( languages ).map( ( o ) => ( o.value === '' ? { ...o, label: __( 'Site default', 'vocalstack' ) } : o ) ) } onChange={ onChange } __nextHasNoMarginBottom />;
 	}
@@ -237,8 +314,8 @@ function Field( { type, name, spec, value, values, onChange, roles, languages } 
  * The real widget, working: an admin-only front-end page with the theme's
  * styles and the widget's scripts, in a frame that grows to fit it.
  */
-function Preview( { type, values } ) {
-	const needsId = ( type === 'player' || type === 'transcript' ) && ! values.id;
+export function Preview( { type, values } ) {
+	const needsId = ! ready( type, values );
 	const atts = JSON.stringify( shortcodeAtts( type, values ) );
 	const [ src, setSrc ] = useState( '' );
 	const [ height, setHeight ] = useState( 120 );
@@ -263,7 +340,7 @@ function Preview( { type, values } ) {
 		new window.ResizeObserver( measure ).observe( doc.body );
 	};
 
-	if ( needsId ) return <p className="vsa-muted">{ __( 'Choose what it plays to see a preview.', 'vocalstack' ) }</p>;
+	if ( needsId ) return <p className="vsa-muted">{ type === 'search' || type === 'playlist' ? __( 'Choose a tag to see a preview.', 'vocalstack' ) : __( 'Choose what it shows to see a preview.', 'vocalstack' ) }</p>;
 	if ( ! src ) return <Spinner />;
 	return (
 		<>
@@ -309,7 +386,7 @@ export default function WidgetsScreen() {
 
 	return (
 		<div className="vsa-screen">
-			<PageHeader title={ __( 'Widgets', 'vocalstack' ) } subtitle={ __( 'Add players, record buttons and upload buttons to your pages, as a block or a shortcode.', 'vocalstack' ) } />
+			<PageHeader title={ __( 'Widgets', 'vocalstack' ) } subtitle={ __( 'Add players, record and upload buttons, search, playlists, summaries, downloads and clips to your pages, as a block or a shortcode.', 'vocalstack' ) } />
 			{ missing && <Notice status="warning" isDismissible={ false }>{ __( 'The widget options could not be loaded.', 'vocalstack' ) }</Notice> }
 			<div className="vsa-widgets">
 				<Card>

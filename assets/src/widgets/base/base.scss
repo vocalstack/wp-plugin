@@ -204,6 +204,13 @@
 	-webkit-box-decoration-break: clone;
 }
 
+// The word being spoken, inside the highlighted sentence.
+:where(.vocalstack-transcript__word.is-current) {
+	background: var(--vocalstack-word, color-mix(in srgb, var(--vocalstack-accent) 45%, transparent));
+	border-radius: 3px;
+	box-shadow: 0 0 0 2px var(--vocalstack-word, color-mix(in srgb, var(--vocalstack-accent) 45%, transparent));
+}
+
 :where(.vocalstack-transcript__draft) {
 	color: var(--vocalstack-muted);
 	font-style: italic;

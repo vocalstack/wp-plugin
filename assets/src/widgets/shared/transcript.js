@@ -8,6 +8,7 @@
  */
 import { __, sprintf } from '@wordpress/i18n';
 import { clock } from './dom';
+import { everyFrame, highlighter } from '../../shared/words';
 
 const PAUSE = 2.5;
 
@@ -27,6 +28,8 @@ export default class TranscriptView {
 		this.frame = 0;
 		this.media = null;
 		this.current = null;
+		// Lights the sentence, and the word where words are timed, at the player's time.
+		this.follow = highlighter( el );
 		// Set while a spoken translation plays: a click asks for that line (id, start) instead of seeking the media.
 		this.onPick = null;
 		this.spokenId = null;
@@ -35,7 +38,7 @@ export default class TranscriptView {
 	/**
 	 * Replace every sentence.
 	 *
-	 * @param {Array} sentences `{id, start, end, speaker, text}`.
+	 * @param {Array} sentences `{id, start, end, speaker, text}`, and `words` (`[start, end, text]` each) where they are timed.
 	 */
 	set( sentences ) {
 		this.sentences.clear();
@@ -107,9 +110,9 @@ export default class TranscriptView {
 				this.media.play?.().catch( () => {} );
 			} );
 		}
-		media.addEventListener( 'timeupdate', () => {
+		everyFrame( media, ( time ) => {
 			if ( ! this.onPick ) {
-				this.highlight( media.currentTime );
+				this.highlight( time );
 			}
 		} );
 	}
@@ -125,6 +128,9 @@ export default class TranscriptView {
 		if ( next === this.current ) {
 			return;
 		}
+		// A spoken translation has no word times: no word of the original stays lit.
+		this.el.querySelector( '.vocalstack-transcript__word.is-current' )?.classList.remove( 'is-current' );
+		this.follow.reset();
 		this.current?.classList.remove( 'is-current' );
 		next?.classList.add( 'is-current' );
 		this.current = next;
@@ -134,19 +140,19 @@ export default class TranscriptView {
 	}
 
 	/**
-	 * Mark the sentence at `time`.
+	 * Mark the sentence at `time`, and the word being spoken in it.
 	 *
 	 * @param {number} time Seconds.
 	 */
 	highlight( time ) {
-		const next = [ ...this.el.querySelectorAll( '.vocalstack-transcript__sentence' ) ].find(
-			( s ) => time >= Number( s.dataset.start ) && time < Number( s.dataset.end )
-		) || null;
-		if ( next === this.current ) {
-			return;
+		if ( this.current && ! this.current.isConnected ) {
+			this.current = null;
 		}
-		this.current?.classList.remove( 'is-current' );
-		next?.classList.add( 'is-current' );
+		// highlightId() may have lit a line itself: clear it before the timeline takes over.
+		const next = this.follow( time );
+		if ( this.current && this.current !== next ) {
+			this.current.classList.remove( 'is-current' );
+		}
 		this.current = next;
 	}
 
@@ -194,7 +200,18 @@ export default class TranscriptView {
 			span.dataset.start = String( s.start );
 			span.dataset.end = String( s.end );
 			span.dataset.id = String( s.id );
-			span.textContent = s.text;
+			if ( s.words?.length ) {
+				// `[start, end, text]` per word: each gets its own element, so the one being spoken can be lit.
+				s.words.forEach( ( w, i ) => {
+					const word = document.createElement( 'span' );
+					word.className = 'vocalstack-transcript__word';
+					word.dataset.start = String( w[ 0 ] );
+					word.textContent = w[ 2 ];
+					span.append( ...( i ? [ ' ', word ] : [ word ] ) );
+				} );
+			} else {
+				span.textContent = s.text;
+			}
 			paragraph.append( span, ' ' );
 			prev = s;
 		} );
@@ -207,6 +224,7 @@ export default class TranscriptView {
 		this.el.replaceChildren( fragment );
 		this.el.hidden = ! list.length && ! this.draft;
 		this.current = null;
+		this.follow.reset();
 		if ( this.onPick ) {
 			if ( this.spokenId !== null ) {
 				this.highlightId( this.spokenId );

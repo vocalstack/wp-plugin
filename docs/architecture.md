@@ -44,6 +44,32 @@ widget ticket and the site's policy before spending anything:
 - `GET widgets/player/source`: a short-lived media URL for a VocalStack
   transcription, or the follow credentials for a live broadcast.
 
+**Public, read-only (`src/Widgets/Library.php`).** Search, playlist, summary,
+download and clip show what is already transcribed; nothing in them starts a
+transcription, so they need no spending ceiling. Two rules instead:
+
+- *A published tag is the boundary.* The site's key reads the whole workspace,
+  so `GET widgets/search`, `GET widgets/playlist` and
+  `GET widgets/library/player` act only inside the tag named in the widget's
+  ticket, resolved to its id server-side, and only if an administrator
+  published that tag (Settings → Widgets, `public_tags`): a ticket is signed
+  for whoever writes a shortcode, so a contributor must not be able to publish
+  a tag by naming it. A player for a search hit or a playlist item is issued
+  only after checking the transcription carries the tag, and its own ticket
+  carries the tag too, so `widgets/player/source` and `/translation` keep
+  checking: untagging takes the transcription down.
+- *Answers are shared and metered.* Answers are cached in transients, misses
+  included, and each visitor gets a few new searches, player opens, clips and
+  downloads a minute. Search by meaning has a site-wide hourly budget under the
+  plan's own. The summary widget only reads a summary; it never orders one.
+  The cache keys carry a generation number that any admin write through the
+  pass-through bumps (a tag, a correction, a summary, an archive), so those
+  show within a request, not after the cache's lifetime.
+
+`GET widgets/download` serves text formats and PDF only (never JSON or XLSX),
+and only the formats the widget's ticket lists. `GET widgets/clip` answers with
+an audio address carrying a media token and the words between the clip's times.
+
 **Connection.** `POST connect` starts one-click Connect and
 `admin-post.php?action=vocalstack_connect` finishes it (`src/Connect.php`):
 OAuth 2.0 authorization code with PKCE, the state and verifier kept in a

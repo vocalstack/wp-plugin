@@ -38,6 +38,9 @@ final class Connect {
 
 	const ACTION = 'vocalstack_connect';
 
+	/** The fingerprint of the key Connect issued, so Disconnect knows it may revoke it. */
+	const ISSUED_OPTION = 'vocalstack_connect_issued';
+
 	/** Seconds a started connection waits for the person to come back. */
 	const TTL = 10 * MINUTE_IN_SECONDS;
 
@@ -63,6 +66,52 @@ final class Connect {
 				'permission_callback' => array( Routes::class, 'can_manage' ),
 			)
 		);
+	}
+
+	/**
+	 * Whether Connect issued this key to this site (a pasted key was not).
+	 *
+	 * @param string $key A key.
+	 */
+	public static function issued( string $key ): bool {
+		$mark = (string) get_option( self::ISSUED_OPTION, '' );
+		return '' !== $key && '' !== $mark && hash_equals( $mark, self::fingerprint( $key ) );
+	}
+
+	/**
+	 * Revoke a key Connect issued to this site, as the person disconnects. A
+	 * pasted key is left alone: it may be in use somewhere else.
+	 *
+	 * @param string $key The key being let go.
+	 * @return bool Whether VocalStack revoked it.
+	 */
+	public static function revoke( string $key ): bool {
+		if ( ! self::issued( $key ) ) {
+			return false;
+		}
+		try {
+			( new VocalStack( apiKey: $key, baseUrl: Settings::api_url(), maxRetries: 0, httpClient: Plugin::http_client() ) )->connect->revoke();
+		} catch ( VocalStackException $e ) {
+			// 401: the key was already revoked. Anything else: it stays, to be revoked in VocalStack.
+			if ( 401 !== $e->status() ) {
+				return false;
+			}
+		} catch ( ConnectionException $e ) {
+			// Disconnecting still goes through; the key can be revoked in VocalStack.
+			return false;
+		}
+		delete_option( self::ISSUED_OPTION );
+		return true;
+	}
+
+	/**
+	 * A key's fingerprint, kept instead of the key.
+	 *
+	 * @param string $key The key.
+	 */
+	private static function fingerprint( string $key ): string {
+		// The site's address is part of it: a copy of the site on another address (staging) can't revoke this site's key.
+		return hash_hmac( 'sha256', $key . '|' . home_url(), wp_salt( 'auth' ) . '|vocalstack-connect' );
 	}
 
 	/**
@@ -188,6 +237,7 @@ final class Connect {
 
 		// Only now does the key in use give way to the new one.
 		Settings::set_api_key( $key );
+		update_option( self::ISSUED_OPTION, self::fingerprint( $key ), false );
 		$name = $token['account']['name'] ?? '';
 		update_option( 'vocalstack_account', sanitize_text_field( is_string( $name ) ? $name : '' ), false );
 		Workspace::remember( $token );

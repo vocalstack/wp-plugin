@@ -62,6 +62,16 @@ final class BalanceTest extends TestCase {
 		$this->assertStringContainsString( 'not allowed', $result->get_error_message() );
 	}
 
+	public function test_a_refused_key_is_marked_so_the_page_offers_to_reconnect(): void {
+		$this->vs->fail = new TranscriberError( 'this API key was revoked', 'invalid_token', 401 );
+		$result         = Balance::get();
+		$this->assertWPError( $result );
+		$this->assertTrue( $result->get_error_data()['rejected'] );
+
+		$this->vs->fail = new TranscriberError( 'forbidden', 'forbidden', 403 );
+		$this->assertFalse( Balance::get()->get_error_data()['rejected'] );
+	}
+
 	public function test_only_administrators_see_the_balance(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		$response = rest_get_server()->dispatch( new \WP_REST_Request( 'GET', '/vocalstack/v1/balance' ) );

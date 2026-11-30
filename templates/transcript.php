@@ -10,7 +10,8 @@
  *
  * @var array<string, mixed> $args {
  *     @type bool   $timed      Whether the sentences carry timings.
- *     @type array  $paragraphs Each: `speaker` (name or ''), `start`, `sentences` (`start`, `end`, `text`).
+ *     @type array  $paragraphs Each: `speaker` (name or ''), `start`, `sentences` (`start`, `end`, `text`, and
+ *                              `words` when they are timed: `[start, end, text]` each).
  *     @type string $text       The plain text, when not timed.
  *     @type bool   $timestamps Whether to show a timestamp per paragraph.
  * }
@@ -32,7 +33,18 @@ foreach ( (array) $args['paragraphs'] as $vocalstack_paragraph ) : ?>
 			<button type="button" class="vocalstack-transcript__time" data-part="time" data-start="<?php echo esc_attr( (string) $vocalstack_paragraph['start'] ); ?>"><?php echo esc_html( \VocalStack\WP\Text::clock( (float) $vocalstack_paragraph['start'] ) ); ?></button>
 		<?php endif; ?>
 		<?php foreach ( $vocalstack_paragraph['sentences'] as $vocalstack_sentence ) : ?>
-			<span class="vocalstack-transcript__sentence" data-start="<?php echo esc_attr( (string) $vocalstack_sentence['start'] ); ?>" data-end="<?php echo esc_attr( (string) $vocalstack_sentence['end'] ); ?>"><?php echo esc_html( $vocalstack_sentence['text'] ); ?></span>
+			<span class="vocalstack-transcript__sentence" data-start="<?php echo esc_attr( (string) $vocalstack_sentence['start'] ); ?>" data-end="<?php echo esc_attr( (string) $vocalstack_sentence['end'] ); ?>">
+				<?php
+				if ( ! empty( $vocalstack_sentence['words'] ) ) {
+					// Each word carries its time, so the script can highlight the one being spoken.
+					foreach ( $vocalstack_sentence['words'] as $vocalstack_index => $vocalstack_word ) {
+						echo ( $vocalstack_index ? ' ' : '' ) . '<span class="vocalstack-transcript__word" data-start="' . esc_attr( (string) $vocalstack_word[0] ) . '">' . esc_html( (string) $vocalstack_word[2] ) . '</span>';
+					}
+				} else {
+					echo esc_html( $vocalstack_sentence['text'] );
+				}
+				?>
+			</span>
 		<?php endforeach; ?>
 	</p>
 	<?php

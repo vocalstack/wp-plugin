@@ -779,6 +779,11 @@ $vsa-mono: Menlo, Consolas, monospace;
 	}
 }
 
+// The same generator inside a transcription's Widget tab: no cards around it.
+.vsa-embed h3 {
+	margin: 0 0 8px;
+}
+
 .vsa-preview {
 	padding: 16px;
 	background: #fff;
@@ -1156,4 +1161,159 @@ $vsa-mono: Menlo, Consolas, monospace;
 			}
 		}
 	}
+}
+
+// ---------------------------------------------------------------- tags, corrections, voices
+.vsa-filter {
+	min-width: 140px;
+}
+
+.vsa-tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	margin: 0 0 16px;
+
+	&__label {
+		font-family: $vsa-mono;
+		font-size: 11px;
+		color: #646970;
+		text-transform: uppercase;
+		letter-spacing: 0.12em;
+	}
+}
+
+.vsa-tag {
+	display: inline-flex;
+	gap: 2px;
+	align-items: center;
+	padding: 0 2px 0 10px;
+	font-size: 12px;
+	line-height: 24px;
+	background: #fff;
+	border: 1px solid $vsa-border;
+	border-left: 4px solid #2271b1;
+	border-radius: 4px;
+
+	&.is-coral {
+		border-left-color: #e2604a;
+	}
+
+	&.is-amber {
+		border-left-color: #d9920a;
+	}
+
+	&.is-lime {
+		border-left-color: #7aa81a;
+	}
+
+	&.is-green {
+		border-left-color: #1f9d55;
+	}
+
+	&.is-teal {
+		border-left-color: #12958f;
+	}
+
+	&.is-violet {
+		border-left-color: #7a55d1;
+	}
+
+	&.is-pink {
+		border-left-color: #d1458f;
+	}
+
+	.components-button {
+		min-width: 0;
+		height: 20px;
+		padding: 0;
+	}
+}
+
+.vsa-corrections {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+
+	&__lines {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		max-height: 60vh;
+		padding-right: 8px;
+		overflow-y: auto;
+	}
+
+	&__line {
+		display: grid;
+		grid-template-columns: 64px minmax(0, 1fr) auto;
+		gap: 12px;
+		align-items: start;
+
+		textarea {
+			min-height: 0;
+			field-sizing: content;
+		}
+
+		&.is-corrected textarea {
+			border-left: 3px solid #2271b1;
+		}
+
+		&.is-dirty textarea {
+			background: #fcf9e8;
+			border-color: #dba617;
+		}
+	}
+
+	&__history {
+		margin: 0;
+
+		li {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 12px;
+			align-items: center;
+			padding: 6px 0;
+			border-top: 1px solid $vsa-border;
+		}
+
+		del {
+			color: #b32d2e;
+		}
+
+		ins {
+			color: #1a7f37;
+			text-decoration: none;
+		}
+	}
+
+	&__change {
+		flex: 1 1 320px;
+	}
+}
+
+.vsa-export-options {
+	align-items: center;
+}
+
+.vsa-voices {
+	margin: 0;
+
+	li {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+		align-items: center;
+		padding: 8px 0;
+		border-top: 1px solid $vsa-border;
+	}
+}
+
+// The word being spoken, inside the highlighted sentence.
+.vsa-transcript__word.is-current {
+	color: #fff;
+	background: #2271b1;
+	border-radius: 3px;
+	box-shadow: 0 0 0 2px #2271b1;
 }

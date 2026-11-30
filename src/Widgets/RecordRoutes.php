@@ -12,6 +12,7 @@ use VocalStack\VocalStackException;
 use VocalStack\WP\Lock;
 use VocalStack\WP\Plugin;
 use VocalStack\WP\Rest\Routes;
+use VocalStack\WP\Text;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -298,7 +299,8 @@ final class RecordRoutes {
 	 * @return list<array<string, mixed>>
 	 */
 	public static function sentences( array $transcript ): array {
-		$out = array();
+		$out   = array();
+		$words = Text::words( $transcript );
 		foreach ( (array) ( $transcript['sentences'] ?? array() ) as $s ) {
 			if ( 'dropped' === ( $s['status'] ?? '' ) || '' === trim( (string) ( $s['text'] ?? '' ) ) ) {
 				continue;
@@ -312,7 +314,8 @@ final class RecordRoutes {
 				'language' => $s['language'] ?? null,
 				// For a live listener: which segments it is made of, as live translations name them.
 				'seqs'     => array_map( 'intval', (array) ( $s['seqs'] ?? array() ) ),
-			);
+				// `[start, end, text]` per word, for highlighting the word being spoken; absent when they are not known.
+			) + ( isset( $s['sentenceId'], $words[ (int) $s['sentenceId'] ] ) ? array( 'words' => $words[ (int) $s['sentenceId'] ] ) : array() );
 		}
 		return $out;
 	}

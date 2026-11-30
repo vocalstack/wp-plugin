@@ -1,0 +1,77 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "vocalstack/summary",
+	"version": "0.5.0",
+	"title": "VocalStack Summary",
+	"category": "media",
+	"icon": "text-page",
+	"description": "VocalStack’s title and summary of a transcription, as show notes.",
+	"keywords": [
+		"summary",
+		"show notes",
+		"transcript",
+		"audio"
+	],
+	"textdomain": "vocalstack",
+	"attributes": {
+		"source": {
+			"type": "string",
+			"default": "media"
+		},
+		"id": {
+			"type": "string",
+			"default": ""
+		},
+		"heading": {
+			"type": "boolean",
+			"default": true
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [
+			"wide",
+			"full"
+		],
+		"color": {
+			"background": true,
+			"text": true,
+			"link": true
+		},
+		"typography": {
+			"fontSize": true,
+			"lineHeight": true,
+			"__experimentalFontFamily": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true
+		},
+		"__experimentalBorder": {
+			"color": true,
+			"radius": true,
+			"style": true,
+			"width": true
+		}
+	},
+	"styles": [
+		{
+			"name": "default",
+			"label": "Default",
+			"isDefault": true
+		},
+		{
+			"name": "minimal",
+			"label": "Minimal"
+		},
+		{
+			"name": "card",
+			"label": "Card"
+		}
+	],
+	"editorScript": "file:./index.js",
+	"style": [
+		"vocalstack-widget-summary"
+	]
+}

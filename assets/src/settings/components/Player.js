@@ -3,12 +3,13 @@
  * sentence to seek, the sentence being spoken is highlighted.
  */
 import { Button, Icon, Spinner, TextControl } from '@wordpress/components';
-import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { forwardRef, memo, useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { check, close, pencil } from '@wordpress/icons';
 import { nameSpeaker, seg, vs } from '../lib/api';
 import { apiUrl } from '../lib/config';
 import { clock } from '../lib/format';
+import { wordIndexAt } from '../../shared/words';
 
 /** A playable URL for a transcription: its delivery audio, with a media token. */
 export function useAudioUrl( transcriptionId, enabled = true ) {
@@ -31,7 +32,18 @@ export function useAudioUrl( transcriptionId, enabled = true ) {
 }
 
 export const AudioPlayer = forwardRef( function AudioPlayer( { src, onTime }, ref ) {
+	const frame = useRef( 0 );
+	useEffect( () => () => window.cancelAnimationFrame( frame.current ), [] );
 	if ( ! src ) return null;
+	// While it plays, the time is read on every frame: the browser's own event is too coarse to follow words.
+	const follow = ( audio ) => {
+		window.cancelAnimationFrame( frame.current );
+		const loop = () => {
+			onTime?.( audio.currentTime );
+			if ( ! audio.paused && ! audio.ended ) frame.current = window.requestAnimationFrame( loop );
+		};
+		loop();
+	};
 	return (
 		// eslint-disable-next-line jsx-a11y/media-has-caption -- The transcript below is the caption.
 		<audio
@@ -40,10 +52,57 @@ export const AudioPlayer = forwardRef( function AudioPlayer( { src, onTime }, re
 			controls
 			preload="metadata"
 			src={ src }
+			onPlay={ ( e ) => follow( e.currentTarget ) }
 			onTimeUpdate={ ( e ) => onTime?.( e.currentTarget.currentTime ) }
+			onSeeked={ ( e ) => onTime?.( e.currentTarget.currentTime ) }
 		/>
 	);
 } );
+
+/**
+ * Each sentence's timed words, from the segments it is made of. A sentence
+ * whose words don't spell its text (it was corrected) gets none.
+ *
+ * @param {Object} transcript VocalStack's transcript: `segments` (with `words`) and `sentences` (with `seqs`).
+ * @return {Object} Sentence id → [ { start, end, text } ].
+ */
+export function wordsOf( transcript ) {
+	const bySeq = new Map( ( transcript?.segments ?? [] ).map( ( g ) => [ g.seq, g.words ?? [] ] ) );
+	const squash = ( text ) => String( text ?? '' ).replace( /\s+/g, ' ' ).trim();
+	const out = {};
+	for ( const s of transcript?.sentences ?? [] ) {
+		const words = ( s.seqs ?? [] )
+			.flatMap( ( seq ) => bySeq.get( seq ) ?? [] )
+			.filter( ( w ) => String( w.text ?? '' ).trim() && ( w.start + w.end ) / 2 >= s.start && ( w.start + w.end ) / 2 <= s.end )
+			.map( ( w ) => ( { start: w.start, end: w.end, text: String( w.text ).trim() } ) );
+		if ( words.length && squash( words.map( ( w ) => w.text ).join( ' ' ) ) === squash( s.text ) ) out[ s.sentenceId ] = words;
+	}
+	return out;
+}
+
+/** One sentence; `word` is the index of the word being spoken, or -1. Re-renders only when that changes. */
+const Sentence = memo(
+	forwardRef( function Sentence( { sentence, words, active, word, onSeek }, ref ) {
+		return (
+			<span
+				ref={ ref }
+				className={ `vsa-transcript__sentence${ active ? ' is-current' : '' }` }
+				role="button"
+				tabIndex={ 0 }
+				onClick={ ( e ) => onSeek?.( Number( e.target.dataset?.start ?? sentence.start ) ) }
+				onKeyDown={ ( e ) => ( e.key === 'Enter' || e.key === ' ' ) && ( e.preventDefault(), onSeek?.( sentence.start ) ) }
+			>
+				{ words
+					? words.map( ( w, i ) => (
+							<span key={ i } data-start={ w.start } className={ `vsa-transcript__word${ active && i === word ? ' is-current' : '' }` }>
+								{ w.text }{ ' ' }
+							</span>
+					  ) )
+					: `${ sentence.text } ` }
+			</span>
+		);
+	} )
+);
 
 /** Sentences grouped into paragraphs: a new one per speaker or after a 2.5 s pause. */
 export function paragraphs( sentences ) {
@@ -102,8 +161,9 @@ function SpeakerName( { index, name, onRename } ) {
  * @param {number}   props.time       The audio's current time.
  * @param {Function} props.onSeek     Seek the audio.
  * @param {Function} props.onRename   Name a speaker (index, name), or undefined.
+ * @param {Object}   props.words      Sentence id → its timed words, where known: the word being spoken is highlighted.
  */
-export function Transcript( { sentences, labelled, names = {}, time = 0, onSeek, onRename } ) {
+export function Transcript( { sentences, labelled, names = {}, time = 0, onSeek, onRename, words = {} } ) {
 	const groups = useMemo( () => paragraphs( sentences ), [ sentences ] );
 	const current = useRef( null );
 	const activeId = sentences.find( ( s ) => time >= s.start && time < s.end )?.sentenceId;
@@ -126,19 +186,20 @@ export function Transcript( { sentences, labelled, names = {}, time = 0, onSeek,
 							{ labelled && first.speaker >= 0 && <SpeakerName index={ first.speaker } name={ names[ first.speaker ] } onRename={ onRename } /> }
 						</div>
 						<p>
-							{ group.map( ( s ) => (
-								<span
-									key={ s.sentenceId }
-									ref={ s.sentenceId === activeId ? current : undefined }
-									className={ `vsa-transcript__sentence${ s.sentenceId === activeId ? ' is-current' : '' }` }
-									role="button"
-									tabIndex={ 0 }
-									onClick={ () => onSeek?.( s.start ) }
-									onKeyDown={ ( e ) => ( e.key === 'Enter' || e.key === ' ' ) && ( e.preventDefault(), onSeek?.( s.start ) ) }
-								>
-									{ s.text }{ ' ' }
-								</span>
-							) ) }
+							{ group.map( ( s ) => {
+								const active = s.sentenceId === activeId;
+								return (
+									<Sentence
+										key={ s.sentenceId }
+										ref={ active ? current : undefined }
+										sentence={ s }
+										words={ words[ s.sentenceId ] }
+										active={ active }
+										word={ active && words[ s.sentenceId ] ? wordIndexAt( words[ s.sentenceId ], time ) : -1 }
+										onSeek={ onSeek }
+									/>
+								);
+							} ) }
 						</p>
 					</div>
 				);
@@ -171,6 +232,8 @@ export function TranscriptView( { transcriptionId, lang, canName = true, playabl
 		load();
 	}, [ load ] );
 
+	// A translation's words are not the ones that were timed.
+	const words = useMemo( () => ( lang ? {} : wordsOf( data ) ), [ data, lang ] );
 	const names = useMemo( () => Object.fromEntries( ( data?.speakers ?? [] ).map( ( s, i ) => [ s.index ?? s.speaker ?? i, s.name ] ) ), [ data ] );
 
 	const rename = async ( index, name ) => {
@@ -178,14 +241,14 @@ export function TranscriptView( { transcriptionId, lang, canName = true, playabl
 		await load();
 	};
 
-	const seek = ( t ) => {
+	const seek = useCallback( ( t ) => {
 		if ( audioRef.current ) {
 			audioRef.current.currentTime = t;
 			audioRef.current.play?.().catch( () => {} );
 		}
-	};
+	}, [] );
 
-	const sentences = ( data?.sentences ?? [] ).filter( ( s ) => s.status !== 'dropped' && ! s.suppressed && String( s.text ?? '' ).trim() );
+	const sentences = useMemo( () => ( data?.sentences ?? [] ).filter( ( s ) => s.status !== 'dropped' && ! s.suppressed && String( s.text ?? '' ).trim() ), [ data ] );
 
 	return (
 		<div className="vsa-recording">
@@ -199,6 +262,7 @@ export function TranscriptView( { transcriptionId, lang, canName = true, playabl
 					labelled={ data.speakerLabels !== 'off' && sentences.some( ( s ) => s.speaker >= 0 ) }
 					names={ names }
 					time={ time }
+					words={ words }
 					onSeek={ seek }
 					onRename={ canName && ! lang ? rename : undefined }
 				/>

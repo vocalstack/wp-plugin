@@ -1,0 +1,87 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "vocalstack/search",
+	"version": "0.5.0",
+	"title": "VocalStack Search",
+	"category": "media",
+	"icon": "search",
+	"description": "Visitors search what was said in the transcriptions that carry a tag, and play a result from the line that was found.",
+	"keywords": [
+		"search",
+		"transcript",
+		"audio",
+		"video",
+		"podcast"
+	],
+	"textdomain": "vocalstack",
+	"attributes": {
+		"tag": {
+			"type": "string",
+			"default": ""
+		},
+		"title": {
+			"type": "string",
+			"default": ""
+		},
+		"placeholder": {
+			"type": "string",
+			"default": ""
+		},
+		"meaning": {
+			"type": "boolean",
+			"default": false
+		},
+		"limit": {
+			"type": "integer",
+			"default": 0
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [
+			"wide",
+			"full"
+		],
+		"color": {
+			"background": true,
+			"text": true,
+			"link": true
+		},
+		"typography": {
+			"fontSize": true,
+			"lineHeight": true,
+			"__experimentalFontFamily": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true
+		},
+		"__experimentalBorder": {
+			"color": true,
+			"radius": true,
+			"style": true,
+			"width": true
+		}
+	},
+	"styles": [
+		{
+			"name": "default",
+			"label": "Default",
+			"isDefault": true
+		},
+		{
+			"name": "minimal",
+			"label": "Minimal"
+		},
+		{
+			"name": "card",
+			"label": "Card"
+		}
+	],
+	"editorScript": "file:./index.js",
+	"style": [
+		"vocalstack-widget-search",
+		"vocalstack-widget-player"
+	]
+}

@@ -11,6 +11,8 @@ use VocalStack\Http\ConnectionException;
 use VocalStack\VocalStackException;
 use VocalStack\WP\Media;
 use VocalStack\WP\Plugin;
+use VocalStack\WP\Transcriber\TranscriberError;
+use VocalStack\WP\Widgets\Library;
 use VocalStack\WP\Widgets\Policy;
 
 defined( 'ABSPATH' ) || exit;
@@ -24,6 +26,17 @@ defined( 'ABSPATH' ) || exit;
  *   SRT, JSON) as a file download; the pass-through only carries JSON.
  */
 final class AdminRoutes {
+
+	/** The export formats VocalStack writes, with their media types. */
+	const EXPORT_TYPES = array(
+		'pdf'  => 'application/pdf',
+		'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+		'srt'  => 'application/x-subrip',
+		'vtt'  => 'text/vtt',
+		'txt'  => 'text/plain',
+		'md'   => 'text/markdown',
+		'json' => 'application/json',
+	);
 
 	/**
 	 * Hooks.
@@ -44,6 +57,15 @@ final class AdminRoutes {
 			array(
 				'methods'             => 'GET',
 				'callback'            => array( self::class, 'links' ),
+				'permission_callback' => $manage,
+			)
+		);
+		register_rest_route(
+			Routes::NS,
+			'/media/(?P<id>\d+)/resync',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( self::class, 'resync' ),
 				'permission_callback' => $manage,
 			)
 		);
@@ -92,6 +114,30 @@ final class AdminRoutes {
 	}
 
 	/**
+	 * Read a Media Library file's transcript from VocalStack again and save it
+	 * with the file: after a correction, the copy this site shows would
+	 * otherwise keep the old words.
+	 *
+	 * @param \WP_REST_Request $request The request.
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	public static function resync( \WP_REST_Request $request ) {
+		$id  = (int) $request['id'];
+		$tid = Media::transcription_id( $id );
+		if ( '' === $tid || 'done' !== get_post_meta( $id, Media::STATE, true ) ) {
+			return new \WP_Error( 'vocalstack_not_transcribed', __( 'This file has no finished VocalStack transcript.', 'vocalstack' ), array( 'status' => 404 ) );
+		}
+		try {
+			Media::save_transcript( $id, Plugin::transcriber()->transcript( $tid ) );
+		} catch ( TranscriberError $e ) {
+			return new \WP_Error( 'vocalstack_' . $e->error_code, $e->getMessage(), array( 'status' => 502 ) );
+		}
+		delete_transient( 'vocalstack_player_' . md5( $tid ) );
+		Library::flush();
+		return Media::data( $id );
+	}
+
+	/**
 	 * The ceilings and the roles to choose from.
 	 *
 	 * @return array<string, mixed>
@@ -133,18 +179,18 @@ final class AdminRoutes {
 		$transcription = isset( $_GET['transcription'] ) ? sanitize_text_field( wp_unslash( $_GET['transcription'] ) ) : '';
 		$format        = isset( $_GET['format'] ) ? sanitize_key( wp_unslash( $_GET['format'] ) ) : '';
 		$name          = isset( $_GET['name'] ) ? sanitize_file_name( wp_unslash( $_GET['name'] ) ) : 'transcript';
-		$types         = array(
-			'pdf'  => 'application/pdf',
-			'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-			'srt'  => 'application/x-subrip',
-			'json' => 'application/json',
-		);
+		$types         = self::EXPORT_TYPES;
+		$lang          = isset( $_GET['lang'] ) ? sanitize_text_field( wp_unslash( $_GET['lang'] ) ) : '';
+		$lang          = preg_match( '/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/', $lang ) ? $lang : null;
+		$timestamps    = isset( $_GET['timestamps'] ) && 'off' === $_GET['timestamps'] ? 'off' : null;
+		$speakers      = isset( $_GET['speakers'] ) && 'off' === $_GET['speakers'] ? 'off' : null;
+		$summary       = ! empty( $_GET['summary'] ) ? true : null;
 		$vs            = Plugin::sdk();
 		if ( ! preg_match( '/^[A-Za-z0-9_-]{1,64}$/', $transcription ) || ! isset( $types[ $format ] ) || ! $vs ) {
 			wp_die( esc_html__( 'This export is not available.', 'vocalstack' ), 400 );
 		}
 		try {
-			$body = $vs->transcriptions->export( $transcription, $format );
+			$body = $vs->transcriptions->export( $transcription, $format, lang: $lang, speakerLabels: $speakers, timestamps: $timestamps, summary: $summary );
 		} catch ( VocalStackException | ConnectionException $e ) {
 			wp_die( esc_html( $e->getMessage() ), 502 );
 		}

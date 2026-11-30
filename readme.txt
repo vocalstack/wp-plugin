@@ -4,20 +4,36 @@ Tags: transcription, captions, podcast, speech to text, subtitles
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 0.4.1
+Stable tag: 0.5.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
-Transcribe the audio and video in your Media Library, and show transcripts and captions on your site.
+Transcribe audio and video, then put players, searchable transcripts, captions, summaries and live transcription on your site.
 
 == Description ==
 
 VocalStack adds a Transcribe button to every audio and video file in your Media Library and to Audio and Video blocks. Transcripts are saved with the file, and you can edit them.
 
-* Show a transcript with the VocalStack Transcript block or the `[vocalstack_transcript id="123"]` shortcode. Click any sentence to jump to that moment.
 * Speakers are told apart, and paragraphs break where the speaker changes.
 * Videos get captions automatically.
 * Transcribe new uploads automatically, or only when you click.
+* Transcribe a link (YouTube and other sites) or a live stream as well as a file.
+
+**Widgets**, each a block and a shortcode:
+
+* **Audio player** with its transcript: the sentence and the word being spoken are highlighted, and a click on any word jumps there. Plays a Media Library file, a VocalStack transcription or a public live broadcast. Listeners can read the transcript in another language and, where VocalStack has a voice for it, hear it spoken.
+* **Transcript** of a Media Library file, with click-to-seek.
+* **Search**: visitors search what was said across the transcriptions you publish, and play a result from the line that was found.
+* **Playlist**: the transcriptions that carry a tag, played in place.
+* **Summary**: a title and summary of a transcription, as show notes.
+* **Transcript download**: the transcript as text, subtitles (SRT, WebVTT) or PDF.
+* **Clip**: a quoted stretch of a transcription with a button that plays just that part.
+* **Record button**: signed-in users record from a microphone or a browser tab and see the transcript appear as they speak.
+* **Upload button**: visitors upload audio or video; it goes into your Media Library and is transcribed.
+
+You decide who may use the Record and Upload buttons and how much they may spend, and which tags Search and Playlist may show.
+
+**In wp-admin**, the VocalStack page lists your account's transcriptions and broadcasts. Open one to play it with its transcript, correct a line, name speakers, tag it, translate it, render a spoken translation, write a summary, share it, export it (PDF, Excel, text, Markdown, SRT, WebVTT, JSON) or copy its shortcode. Settings shows what the account has left and what it spent.
 
 Connect with one click: press Connect VocalStack, sign in, pick the VocalStack workspace this site should use, and the site gets its own API key. Settings shows the workspace the site is connected to, with its icon, and Change picks another one. Everything the site transcribes lands in that workspace and is billed there. You can paste an API key instead.
 
@@ -31,10 +47,12 @@ What is sent, and when:
 
 * Transcribing a Media Library file (by clicking Transcribe, automatically on upload if you turn that on, or through an Upload widget): the file's address, or the file itself if your site is not reachable from the internet, with its title and your language and speaker settings. The plugin then asks VocalStack for progress and downloads the transcript.
 * Record widget: when a visitor allowed by your widget settings presses Record, your server creates a live transcription and the visitor's browser streams the audio from the chosen source (microphone or a browser tab) directly to VocalStack, which sends the transcript back to that browser. For a stream source you configure, VocalStack fetches the stream itself.
-* Player widget: playing a VocalStack transcription loads its audio and transcript from VocalStack; following a public broadcast opens a connection from the visitor's browser to VocalStack to receive the live transcript and, if the visitor presses Listen, the live audio.
-* Admin screens (Transcriptions, Broadcasts): your administrators' actions are sent to VocalStack through your server: listing, creating, renaming, sharing, exporting, archiving and deleting transcriptions and broadcasts.
-* Connecting or testing your key, opening the VocalStack page, and the Remaining card: the key's name, its workspace (name and icon), plan and balance are read. The workspace's icon is an image your administrators' browsers load from VocalStack.
-* One-click Connect: when an administrator presses Connect VocalStack or Change, their browser opens VocalStack's dashboard (https://app.vocalstack.com) with your site's name and the address to come back to. After they approve, your server exchanges the code VocalStack sent back for an API key.
+* Player widget: playing a VocalStack transcription loads its audio and transcript from VocalStack; following a public broadcast opens a connection from the visitor's browser to VocalStack to receive the live transcript and, if the visitor presses Listen, the live audio. When a listener picks another language, your server asks VocalStack for the translation, and the browser loads the spoken lines from VocalStack.
+* Search widget: what a visitor types is sent by your server to VocalStack, which answers with the matching lines from the transcriptions that carry the widget's tag. Opening a result loads that transcription's audio and transcript from VocalStack, as the Player does.
+* Playlist, Summary, Transcript download and Clip widgets: your server asks VocalStack for the tag's transcriptions, a transcription's summary, its transcript as a file, or its transcript and an audio address; a clip's audio is loaded from VocalStack by the visitor's browser. Nothing about the visitor is sent.
+* Admin screens (Transcriptions, Broadcasts): your administrators' actions are sent to VocalStack through your server: listing, searching, creating, renaming, tagging, correcting, translating, summarising, sharing, exporting, archiving and deleting transcriptions and broadcasts, and rendering spoken translations.
+* Connecting or testing your key, opening the VocalStack page, and the Remaining and Usage cards: the key's name, its workspace (name and icon), plan, balance and what the account spent per day are read. The workspace's icon is an image your administrators' browsers load from VocalStack.
+* One-click Connect: when an administrator presses Connect VocalStack or Change, their browser opens VocalStack's dashboard (https://app.vocalstack.com) with your site's name and the address to come back to. After they approve, your server exchanges the code VocalStack sent back for an API key. Disconnect asks VocalStack to revoke that key.
 
 Transcription is billed to your VocalStack account; the Widgets section of the VocalStack settings limits how much visitors can use. VocalStack Terms of Service: https://vocalstack.com/terms. Privacy Policy: https://vocalstack.com/privacy.
 
@@ -76,6 +94,16 @@ In Settings, press Change next to the workspace and pick another one in VocalSta
 One-click Connect needs a site served over https (or a local site on localhost). On a plain http site, paste an API key.
 
 == Changelog ==
+
+= 0.5.0 =
+* The player and the transcript highlight the word being spoken, and a click on a word jumps to it. Media Library files transcribed before this version highlight by sentence until their transcript is read again (correct a line, or transcribe again).
+* Five new widgets, each a block and a shortcode, made from what is already transcribed: Search (visitors search what was said and play a result from that line), Playlist, Summary, Transcript download and Clip. Search and Playlist show only the transcriptions that carry the tag you name, for the tags an administrator publishes in Settings → Widgets.
+* A transcription's page has a Widget tab with its shortcode and a preview, tags, a Voices tab that renders spoken translations, and "Correct the transcript": retype a line, have a line read again in another language, undo a correction.
+* The Transcriptions list searches the whole account, and filters by kind and tag.
+* Exports add plain text, Markdown and WebVTT, a language, and options for timestamps, speaker names and the summary.
+* New transcription from a link says when you already have one of that link, and can transcribe only a part.
+* Settings: a usage report, an option to write a title and summary for new transcriptions, and a Reconnect button when VocalStack no longer accepts the site's key. Disconnect asks VocalStack to revoke the key one-click Connect gave the site.
+* Built on the VocalStack PHP SDK 2.5.
 
 = 0.4.1 =
 * Built on the VocalStack PHP SDK 2.3.

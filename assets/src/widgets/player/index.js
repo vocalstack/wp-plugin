@@ -52,6 +52,19 @@ async function transcription( root, config, view, media ) {
 		media.src = data.audioUrl;
 		media.preload = 'metadata';
 		media.hidden = false;
+		// Opened from a search hit: start at the line that was found.
+		const start = parseFloat( root.dataset.vocalstackStart ?? '' );
+		if ( Number.isFinite( start ) ) {
+			media.addEventListener(
+				'loadedmetadata',
+				() => {
+					media.currentTime = start;
+					media.play?.().catch( () => {} );
+				},
+				{ once: true }
+			);
+			media.load();
+		}
 		if ( view ) {
 			view.set( data.sentences );
 			view.link( media );

@@ -32,18 +32,27 @@ function Stat( { label, minutes, help } ) {
 	);
 }
 
-export default function BalanceCard() {
+/**
+ * @param {Object}   props
+ * @param {Function} [props.onReconnect] Opens one-click Connect; offered when
+ *                                       VocalStack refuses the key in use.
+ * @param {boolean}  [props.reconnecting] Connect is opening.
+ */
+export default function BalanceCard( { onReconnect, reconnecting = false } ) {
 	const [ data, setData ] = useState( null );
 	const [ error, setError ] = useState( '' );
+	const [ rejected, setRejected ] = useState( false );
 	const [ busy, setBusy ] = useState( false );
 
 	const load = useCallback( async ( fresh = false ) => {
 		setBusy( true );
 		setError( '' );
+		setRejected( false );
 		try {
 			setData( await apiFetch( { path: `/vocalstack/v1/balance${ fresh ? '?fresh=1' : '' }` } ) );
 		} catch ( e ) {
 			setError( e.message );
+			setRejected( !! e.data?.rejected );
 		} finally {
 			setBusy( false );
 		}
@@ -64,7 +73,19 @@ export default function BalanceCard() {
 				</Button>
 			</CardHeader>
 			<CardBody>
-				{ error && <Notice status="error" isDismissible={ false }>{ error }</Notice> }
+				{ error && (
+					<Notice
+						status="error"
+						isDismissible={ false }
+						actions={
+							rejected && onReconnect
+								? [ { label: __( 'Reconnect', 'vocalstack' ), onClick: onReconnect, variant: 'primary', disabled: reconnecting } ]
+								: undefined
+						}
+					>
+						{ rejected ? __( 'VocalStack no longer accepts this site’s API key: it was revoked or deleted.', 'vocalstack' ) : error }
+					</Notice>
+				) }
 				{ ! data && ! error && <Spinner /> }
 				{ data && (
 					<>

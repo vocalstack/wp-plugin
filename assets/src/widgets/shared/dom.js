@@ -28,6 +28,8 @@ export function boot( type, init ) {
 			init( root, config );
 		} );
 	};
+	// A widget that puts another widget's HTML in the page (a search hit's player) asks for a new look.
+	document.addEventListener( 'vocalstack:scan', run );
 	if ( document.readyState === 'loading' ) {
 		document.addEventListener( 'DOMContentLoaded', run, { once: true } );
 	} else {
@@ -80,6 +82,11 @@ export async function api( config, route, { method = 'GET', params, body } = {} 
 	let response;
 	try {
 		response = await fetch( url, { method, headers, body: payload, credentials: 'same-origin' } );
+		// A page served from a cache can carry a nonce that has expired. A visitor needs none: ask again without it.
+		if ( response.status === 403 && method === 'GET' && ( await response.clone().json().catch( () => ( {} ) ) ).code === 'rest_cookie_invalid_nonce' ) {
+			delete headers[ 'X-WP-Nonce' ];
+			response = await fetch( url, { method, headers, credentials: 'omit' } );
+		}
 	} catch {
 		throw Object.assign( new Error( __( 'The connection failed. Check your internet connection and try again.', 'vocalstack' ) ), { status: 0, code: 'network' } );
 	}

@@ -1,0 +1,74 @@
+/** Search widget. Custom properties come from base.scss. */
+
+:where(.vocalstack-search__form) {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em;
+}
+
+:where(.vocalstack-search__field) {
+	flex: 1 1 12em;
+	min-width: 0;
+	padding: 0.55em 0.75em;
+	border: 1px solid var(--vocalstack-border);
+	border-radius: var(--vocalstack-radius);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+}
+
+:where(.vocalstack-search__field:focus-visible) {
+	outline: 2px solid var(--vocalstack-focus);
+	outline-offset: 1px;
+}
+
+:where(.vocalstack-search__results) {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25em;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+:where(.vocalstack-search__hit) {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15em;
+	width: 100%;
+	padding: 0.6em 0.75em;
+	border: 0;
+	border-left: 3px solid transparent;
+	border-radius: calc(var(--vocalstack-radius) / 2);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+:where(.vocalstack-search__hit:hover, .vocalstack-search__hit:focus-visible) {
+	background: var(--vocalstack-surface);
+}
+
+:where(.vocalstack-search__hit:focus-visible) {
+	outline: 2px solid var(--vocalstack-focus);
+	outline-offset: 1px;
+}
+
+:where(.vocalstack-search__hit[aria-current]) {
+	border-left-color: var(--vocalstack-accent);
+	background: var(--vocalstack-highlight);
+}
+
+:where(.vocalstack-search__where) {
+	color: var(--vocalstack-muted);
+	font-family: var(--vocalstack-mono);
+	font-size: 0.8em;
+}
+
+// The player a hit opens sits inside this widget: no second frame.
+:where(.vocalstack-search__player, .vocalstack-playlist__player) :where(.vocalstack-widget) {
+	padding: 0;
+	border: 0;
+}

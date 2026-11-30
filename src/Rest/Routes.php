@@ -389,6 +389,11 @@ final class Routes {
 			Settings::set_api_key( $key );
 			delete_option( 'vocalstack_account' );
 			Workspace::forget();
+			$revoked = null;
+			if ( '' === $key && Connect::issued( $previous ) ) {
+				// Disconnect signs the site out: a key Connect issued here is revoked, a pasted one is not.
+				$revoked = Connect::revoke( $previous );
+			}
 			if ( '' !== $key ) {
 				$checked = self::test_connection();
 				if ( is_wp_error( $checked ) ) {
@@ -401,7 +406,7 @@ final class Routes {
 				}
 			}
 		}
-		return self::get_settings();
+		return self::get_settings() + ( isset( $revoked ) ? array( 'revoked' => $revoked ) : array() );
 	}
 
 	/**

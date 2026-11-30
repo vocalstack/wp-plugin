@@ -15,7 +15,9 @@ defined( 'ABSPATH' ) || exit;
  * One description of each widget's options, shared by its shortcode, its
  * block, the admin shortcode generator and the signed ticket.
  *
- * Types: `player`, `record`, `upload` (and `transcript`, which predates them).
+ * Types: `player`, `record`, `upload` (and `transcript`, which predates them),
+ * and the read-only ones made from what is already transcribed: `search`,
+ * `playlist`, `summary`, `download` and `clip`.
  */
 final class Widgets {
 
@@ -27,7 +29,7 @@ final class Widgets {
 	public static function schema(): array {
 		$access = 'enum:|everyone|logged_in|roles|nobody';
 		return array(
-			'player' => array(
+			'player'   => array(
 				'source'     => array(
 					'default' => 'media',
 					'type'    => 'enum:media|transcription|broadcast',
@@ -52,13 +54,18 @@ final class Widgets {
 					'default' => '',
 					'type'    => 'string',
 				),
+				// Set for a player a search hit or playlist item opens: it plays only while the transcription carries this tag.
+				'tag'        => array(
+					'default' => '',
+					'type'    => 'string',
+				),
 				// Listening languages: '' offers the site's list; codes narrow it.
 				'languages'  => array(
 					'default' => '',
 					'type'    => 'string',
 				),
 			),
-			'record' => array(
+			'record'   => array(
 				'sources'          => array(
 					'default' => 'mic',
 					'type'    => 'string',
@@ -93,7 +100,7 @@ final class Widgets {
 					'type'    => 'string',
 				),
 			),
-			'upload' => array(
+			'upload'   => array(
 				'title'       => array(
 					'default' => '',
 					'type'    => 'string',
@@ -127,7 +134,146 @@ final class Widgets {
 					'type'    => 'string',
 				),
 			),
+			// Search what was said in the transcriptions that carry one tag: the tag is what the site publishes.
+			'search'   => array(
+				'tag'         => array(
+					'default' => '',
+					'type'    => 'string',
+				),
+				'title'       => array(
+					'default' => '',
+					'type'    => 'string',
+				),
+				'placeholder' => array(
+					'default' => '',
+					'type'    => 'string',
+				),
+				// Also search by meaning (VocalStack's vector search), within the site's hourly budget.
+				'meaning'     => array(
+					'default' => false,
+					'type'    => 'bool',
+				),
+				'limit'       => array(
+					'default' => 0,
+					'type'    => 'int',
+				),
+			),
+			// The transcriptions that carry one tag, each playable in place.
+			'playlist' => array(
+				'tag'        => array(
+					'default' => '',
+					'type'    => 'string',
+				),
+				'title'      => array(
+					'default' => '',
+					'type'    => 'string',
+				),
+				'limit'      => array(
+					'default' => 0,
+					'type'    => 'int',
+				),
+				'transcript' => array(
+					'default' => true,
+					'type'    => 'bool',
+				),
+				'timestamps' => array(
+					'default' => true,
+					'type'    => 'bool',
+				),
+				'speakers'   => array(
+					'default' => true,
+					'type'    => 'bool',
+				),
+			),
+			// VocalStack's title and summary of one transcription.
+			'summary'  => array(
+				'source'  => array(
+					'default' => 'media',
+					'type'    => 'enum:media|transcription',
+				),
+				'id'      => array(
+					'default' => '',
+					'type'    => 'string',
+				),
+				'heading' => array(
+					'default' => true,
+					'type'    => 'bool',
+				),
+			),
+			// Links to a transcription's transcript as files.
+			'download' => array(
+				'source'  => array(
+					'default' => 'media',
+					'type'    => 'enum:media|transcription',
+				),
+				'id'      => array(
+					'default' => '',
+					'type'    => 'string',
+				),
+				'formats' => array(
+					'default' => 'txt,srt,vtt,pdf',
+					'type'    => 'string',
+				),
+				'title'   => array(
+					'default' => '',
+					'type'    => 'string',
+				),
+			),
+			// A quoted stretch of a transcription with its audio.
+			'clip'     => array(
+				'source' => array(
+					'default' => 'media',
+					'type'    => 'enum:media|transcription',
+				),
+				'id'     => array(
+					'default' => '',
+					'type'    => 'string',
+				),
+				'start'  => array(
+					'default' => '',
+					'type'    => 'string',
+				),
+				'end'    => array(
+					'default' => '',
+					'type'    => 'string',
+				),
+				'cite'   => array(
+					'default' => '',
+					'type'    => 'string',
+				),
+			),
 		);
+	}
+
+	/** The formats the download widget may offer visitors. */
+	const DOWNLOAD_FORMATS = array( 'txt', 'md', 'srt', 'vtt', 'pdf' );
+
+	/**
+	 * The download widget's formats, kept to the ones visitors may have.
+	 *
+	 * @param string $value Comma-separated, such as `txt,srt`.
+	 * @return list<string>
+	 */
+	public static function download_formats( string $value ): array {
+		$asked = array_map( 'strtolower', array_filter( array_map( 'trim', explode( ',', $value ) ) ) );
+		return array_values( array_intersect( self::DOWNLOAD_FORMATS, $asked ) );
+	}
+
+	/**
+	 * A time written as `90`, `1:30` or `1:02:03`, in seconds; null when it is not one.
+	 *
+	 * @param string $value The time.
+	 */
+	public static function seconds( string $value ): ?float {
+		$value = trim( $value );
+		if ( ! preg_match( '/^\d+(\.\d+)?(:\d{1,2}(\.\d+)?){0,2}$/', $value ) ) {
+			return null;
+		}
+		$total = 0.0;
+		foreach ( explode( ':', $value ) as $part ) {
+			$total = $total * 60 + (float) $part;
+		}
+		return $total;
 	}
 
 	/**

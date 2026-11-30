@@ -1,8 +1,8 @@
 /**
  * One transcription: player and timed transcript, translation, summary, share
- * links, exports, settings, and archive / restore / delete.
+ * links, its widget shortcode, exports, settings, and archive / restore / delete.
  */
-import { Button, Notice, SelectControl, Spinner, TabPanel, TextControl } from '@wordpress/components';
+import { Button, CheckboxControl, Notice, SelectControl, Spinner, TabPanel, TextControl } from '@wordpress/components';
 import { useCallback, useEffect, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { arrowLeft } from '@wordpress/icons';
@@ -13,7 +13,11 @@ import { bytes, clock } from '../lib/format';
 import { navigate } from '../lib/router';
 import { isRecording, jobLength, RUNNING, sourceLineOf, statusOf, txRow } from '../lib/tx';
 import { TranscriptView } from '../components/Player';
+import Corrections from '../components/Corrections';
 import ShareLinks from '../components/ShareLinks';
+import TranscriptionTags from '../components/Tags';
+import VoiceTracks from '../components/VoiceTracks';
+import TranscriptionWidget from '../components/TranscriptionWidget';
 import { ApiBadge, Chip, ErrorNotice, LangLabel, PageHeader, PurgeModal, RowIcon } from '../components/ui';
 
 const POLL_MS = 5000;
@@ -127,17 +131,41 @@ function Summary( { transcriptionId } ) {
 	);
 }
 
-function Exports( { transcriptionId, name } ) {
+function Exports( { transcriptionId, name, languages } ) {
+	const [ lang, setLang ] = useState( '' );
+	const [ timestamps, setTimestamps ] = useState( true );
+	const [ speakers, setSpeakers ] = useState( true );
+	const [ summary, setSummary ] = useState( false );
 	const link = ( format ) =>
-		`${ adminPostUrl }?${ new URLSearchParams( { action: 'vocalstack_export', transcription: transcriptionId, format, name: name || 'transcript', _wpnonce: exportNonce } ) }`;
+		`${ adminPostUrl }?${ new URLSearchParams( {
+			action: 'vocalstack_export',
+			transcription: transcriptionId,
+			format,
+			name: name || 'transcript',
+			_wpnonce: exportNonce,
+			...( lang ? { lang } : {} ),
+			...( timestamps ? {} : { timestamps: 'off' } ),
+			...( speakers ? {} : { speakers: 'off' } ),
+			...( summary ? { summary: '1' } : {} ),
+		} ) }`;
 	const formats = [
 		[ 'pdf', __( 'PDF document', 'vocalstack' ) ],
 		[ 'xlsx', __( 'Excel spreadsheet', 'vocalstack' ) ],
+		[ 'txt', __( 'Plain text', 'vocalstack' ) ],
+		[ 'md', __( 'Markdown', 'vocalstack' ) ],
 		[ 'srt', __( 'SRT subtitles', 'vocalstack' ) ],
+		[ 'vtt', __( 'WebVTT subtitles', 'vocalstack' ) ],
 		[ 'json', __( 'JSON (sentences, words, timings)', 'vocalstack' ) ],
 	];
 	return (
-		<ul className="vsa-exports">
+		<>
+			<div className="vsa-toolbar vsa-export-options">
+				<SelectControl label={ __( 'Language', 'vocalstack' ) } value={ lang } options={ languages } onChange={ setLang } help={ __( 'A translation is billed to your VocalStack account.', 'vocalstack' ) } __nextHasNoMarginBottom />
+				<CheckboxControl label={ __( 'Timestamps', 'vocalstack' ) } checked={ timestamps } onChange={ setTimestamps } __nextHasNoMarginBottom />
+				<CheckboxControl label={ __( 'Speaker names', 'vocalstack' ) } checked={ speakers } onChange={ setSpeakers } __nextHasNoMarginBottom />
+				<CheckboxControl label={ __( 'Include the summary', 'vocalstack' ) } checked={ summary } onChange={ setSummary } __nextHasNoMarginBottom />
+			</div>
+			<ul className="vsa-exports">
 			{ formats.map( ( [ format, label ] ) => (
 				<li key={ format }>
 					<Button variant="secondary" href={ link( format ) }>
@@ -145,7 +173,8 @@ function Exports( { transcriptionId, name } ) {
 					</Button>
 				</li>
 			) ) }
-		</ul>
+			</ul>
+		</>
 	);
 }
 
@@ -242,6 +271,7 @@ export default function TranscriptionDetail( { id } ) {
 	const [ lang, setLang ] = useState( '' );
 	const [ busy, setBusy ] = useState( '' );
 	const [ purging, setPurging ] = useState( false );
+	const [ correcting, setCorrecting ] = useState( false );
 
 	const load = useCallback( async () => {
 		try {
@@ -328,7 +358,9 @@ export default function TranscriptionDetail( { id } ) {
 	const tabs = [
 		{ name: 'transcript', title: __( 'Transcript', 'vocalstack' ) },
 		{ name: 'summary', title: __( 'Summary', 'vocalstack' ) },
+		{ name: 'voices', title: __( 'Voices', 'vocalstack' ) },
 		{ name: 'share', title: __( 'Share', 'vocalstack' ) },
+		{ name: 'widget', title: __( 'Widget', 'vocalstack' ) },
 		{ name: 'export', title: __( 'Export', 'vocalstack' ) },
 		{ name: 'settings', title: __( 'Settings', 'vocalstack' ) },
 	];
@@ -384,6 +416,8 @@ export default function TranscriptionDetail( { id } ) {
 
 			<ErrorNotice error={ notice } onRemove={ () => setNotice( '' ) } />
 
+			<TranscriptionTags transcription={ t } onChange={ load } />
+
 			{ failed && (
 				<Notice status="error" isDismissible={ false }>
 					<p>{ t.job.error || __( 'The transcription failed.', 'vocalstack' ) }</p>
@@ -411,22 +445,39 @@ export default function TranscriptionDetail( { id } ) {
 							( recorded ? (
 								<>
 									<div className="vsa-toolbar">
-										<SelectControl label={ __( 'Language', 'vocalstack' ) } value={ lang } options={ translatable } onChange={ setLang } __nextHasNoMarginBottom />
+										{ ! correcting && <SelectControl label={ __( 'Language', 'vocalstack' ) } value={ lang } options={ translatable } onChange={ setLang } __nextHasNoMarginBottom /> }
+										{ ! running && ! archived && (
+											<Button variant={ correcting ? 'primary' : 'secondary' } onClick={ () => setCorrecting( ! correcting ) }>
+												{ correcting ? __( 'Done correcting', 'vocalstack' ) : __( 'Correct the transcript', 'vocalstack' ) }
+											</Button>
+										) }
 									</div>
-									<TranscriptView transcriptionId={ t.id } lang={ lang || undefined } playable={ ! failed && ( t.job?.hasAudio ?? true ) } />
+									{ correcting ? (
+										<Corrections transcriptionId={ t.id } attachmentId={ link?.attachmentId } playable={ ! failed && ( t.job?.hasAudio ?? true ) } />
+									) : (
+										<TranscriptView transcriptionId={ t.id } lang={ lang || undefined } playable={ ! failed && ( t.job?.hasAudio ?? true ) } />
+									) }
 								</>
 							) : (
 								<p className="vsa-muted">{ __( 'Nothing recorded yet.', 'vocalstack' ) }</p>
 							) ) }
 						{ tab.name === 'summary' && ( recorded ? <Summary transcriptionId={ t.id } /> : <p className="vsa-muted">{ __( 'Nothing recorded yet.', 'vocalstack' ) }</p> ) }
-						{ tab.name === 'share' && <ShareLinks parent="transcriptions" id={ t.id } /> }
+						{ tab.name === 'voices' &&
+						( recorded && ! running ? <VoiceTracks transcriptionId={ t.id } /> : <p className="vsa-muted">{ __( 'Spoken translations can be rendered once the transcription has finished.', 'vocalstack' ) }</p> ) }
+					{ tab.name === 'share' && <ShareLinks parent="transcriptions" id={ t.id } /> }
+						{ tab.name === 'widget' &&
+							( recorded ? (
+								<TranscriptionWidget transcriptionId={ t.id } attachmentId={ link?.attachmentId } />
+							) : (
+								<p className="vsa-muted">{ __( 'Nothing recorded yet.', 'vocalstack' ) }</p>
+							) ) }
 						{ tab.name === 'export' &&
 							( recorded ? (
 								<>
 									<p className="vsa-muted">
 										{ RUNNING.includes( t.job?.state ) ? __( 'The transcription is still running: an export now holds what is done so far.', 'vocalstack' ) : __( 'Download the transcript.', 'vocalstack' ) }
 									</p>
-									<Exports transcriptionId={ t.id } name={ t.name } />
+									<Exports transcriptionId={ t.id } name={ t.name } languages={ translatable } />
 								</>
 							) : (
 								<p className="vsa-muted">{ __( 'Nothing recorded yet.', 'vocalstack' ) }</p>

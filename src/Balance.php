@@ -40,7 +40,16 @@ final class Balance {
 			$message = 403 === $e->http_status
 				? __( 'This API key is not allowed to see the account’s balance.', 'vocalstack' )
 				: $e->getMessage();
-			return new \WP_Error( 'vocalstack_' . $e->error_code, $message, array( 'status' => 502 ) );
+			// `rejected`: VocalStack no longer takes this key (revoked, deleted or
+			// mistyped), so the page offers to connect again.
+			return new \WP_Error(
+				'vocalstack_' . $e->error_code,
+				$message,
+				array(
+					'status'   => 502,
+					'rejected' => 401 === $e->http_status,
+				)
+			);
 		}
 		set_transient( self::CACHE, $summary, MINUTE_IN_SECONDS );
 		return $summary;

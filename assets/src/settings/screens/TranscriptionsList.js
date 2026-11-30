@@ -1,11 +1,11 @@
 /**
  * Every transcription on the VocalStack account, like the dashboard's list.
  */
-import { Button, Icon, Spinner, ToggleControl } from '@wordpress/components';
+import { Button, Icon, SelectControl, Spinner, ToggleControl } from '@wordpress/components';
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { media as mediaIcon, plus } from '@wordpress/icons';
-import { useLinks, useMe } from '../lib/account';
+import { useLinks, useMe, useTags } from '../lib/account';
 import { errorMessage, seg, vs } from '../lib/api';
 import { when } from '../lib/format';
 import { navigate } from '../lib/router';
@@ -37,6 +37,9 @@ function TxRow( { row, link, selecting, selected, onSelect } ) {
 					<div className="vsa-row__title">
 						<span className="vsa-row__name">{ row.title }</span>
 						{ row.api && <ApiBadge /> }
+						{ ( row.raw.tags ?? [] ).map( ( tag ) => (
+							<Chip key={ tag.id ?? tag.name }>{ tag.name }</Chip>
+						) ) }
 						{ row.broadcasts &&
 							( row.broadcasts.length ? (
 								<Chip>{ row.broadcasts.map( ( b ) => b.name ).join( ' · ' ) }</Chip>
@@ -71,29 +74,39 @@ function TxRow( { row, link, selecting, selected, onSelect } ) {
 	);
 }
 
-/** One lifecycle's pages, loaded by cursor. */
-function useTranscriptions( lifecycle ) {
+/**
+ * One lifecycle's pages, loaded by cursor. VocalStack filters before it pages
+ * (`q`, `kind`, `tag`), so a search covers the whole account, not the rows loaded.
+ */
+function useTranscriptions( lifecycle, q, kind, tag ) {
 	const [ items, setItems ] = useState( null );
+	const [ total, setTotal ] = useState( null );
 	const [ cursor, setCursor ] = useState( null );
 	const [ loading, setLoading ] = useState( false );
 	const [ error, setError ] = useState( '' );
+	// Only the newest request's answer is kept: a slower, older one must not replace it.
+	const asked = useRef( 0 );
 
 	const load = useCallback(
 		async ( next = null ) => {
+			const mine = ++asked.current;
 			setLoading( true );
 			setError( '' );
 			try {
-				const r = await vs( 'transcriptions', { query: { lifecycle, limit: PAGE, cursor: next } } );
+				const r = await vs( 'transcriptions', { query: { lifecycle, limit: PAGE, cursor: next, q, kind, tag } } );
+				if ( mine !== asked.current ) return;
+				setTotal( typeof r.total === 'number' ? r.total : null );
 				setItems( ( prev ) => ( next ? [ ...( prev ?? [] ), ...( r.transcriptions ?? [] ) ] : r.transcriptions ?? [] ) );
 				setCursor( r.nextCursor ?? null );
 			} catch ( e ) {
+				if ( mine !== asked.current ) return;
 				setError( errorMessage( e ) );
 				setItems( ( prev ) => prev ?? [] );
 			} finally {
-				setLoading( false );
+				if ( mine === asked.current ) setLoading( false );
 			}
 		},
-		[ lifecycle ]
+		[ lifecycle, q, kind, tag ]
 	);
 
 	useEffect( () => {
@@ -101,15 +114,25 @@ function useTranscriptions( lifecycle ) {
 		load();
 	}, [ load ] );
 
-	return { items, setItems, more: Boolean( cursor ), loadMore: () => load( cursor ), reload: () => load(), loading, error };
+	return { items, setItems, total, more: Boolean( cursor ), loadMore: () => load( cursor ), reload: () => load(), loading, error };
 }
 
 export default function TranscriptionsList( { startNew = false } ) {
 	const [ lifecycle, setLifecycle ] = useState( 'active' );
-	const { items, setItems, more, loadMore, reload, loading, error } = useTranscriptions( lifecycle );
+	const [ search, setSearch ] = useState( '' );
+	const [ q, setQ ] = useState( '' );
+	const [ kind, setKind ] = useState( '' );
+	const [ tag, setTag ] = useState( '' );
+	const { items, setItems, total, more, loadMore, reload, loading, error } = useTranscriptions( lifecycle, q, kind, tag );
 	const me = useMe();
 	const links = useLinks();
-	const [ search, setSearch ] = useState( '' );
+	const tags = useTags();
+
+	// Ask VocalStack once typing pauses.
+	useEffect( () => {
+		const timer = setTimeout( () => setQ( search.trim() ), 350 );
+		return () => clearTimeout( timer );
+	}, [ search ] );
 	const [ mine, setMine ] = useState( false );
 	const [ selecting, setSelecting ] = useState( false );
 	const [ selected, setSelected ] = useState( {} );
@@ -119,13 +142,11 @@ export default function TranscriptionsList( { startNew = false } ) {
 	const [ purging, setPurging ] = useState( false );
 
 	const rows = useMemo( () => {
-		const needle = search.trim().toLowerCase();
 		return ( items ?? [] )
 			.map( txRow )
 			.filter( ( r ) => ! mine || ( me.apiKeyId && r.raw.createdByApiKeyId === me.apiKeyId ) || links[ r.id ] )
-			.filter( ( r ) => ! needle || `${ r.title } ${ r.raw.name } ${ r.lang ?? '' } ${ r.sourceLine }`.toLowerCase().includes( needle ) )
 			.sort( ( a, b ) => String( b.at ?? '' ).localeCompare( String( a.at ?? '' ) ) );
-	}, [ items, search, mine, me, links ] );
+	}, [ items, mine, me, links ] );
 
 	// Follow running jobs and live recordings.
 	const runningKey = rows
@@ -161,7 +182,8 @@ export default function TranscriptionsList( { startNew = false } ) {
 	};
 
 	/* translators: %s: number, possibly with "+" */
-	const count = items ? sprintf( _n( '%s transcription', '%s transcriptions', items.length, 'vocalstack' ), `${ items.length }${ more ? '+' : '' }` ) : '';
+	const count = items ? sprintf( _n( '%s transcription', '%s transcriptions', total ?? items.length, 'vocalstack' ), total ?? `${ items.length }${ more ? '+' : '' }` ) : '';
+	const filtered = Boolean( q || kind || tag || mine );
 
 	return (
 		<div className="vsa-screen">
@@ -186,6 +208,31 @@ export default function TranscriptionsList( { startNew = false } ) {
 			<ErrorNotice error={ error || notice } onRemove={ notice ? () => setNotice( '' ) : undefined } />
 
 			<ListBar label={ count } selecting={ selecting } onToggleSelect={ toggleSelect }>
+				<SelectControl
+					className="vsa-filter"
+					label={ __( 'Kind', 'vocalstack' ) }
+					hideLabelFromVision
+					value={ kind }
+					options={ [
+						{ value: '', label: __( 'All kinds', 'vocalstack' ) },
+						{ value: 'file', label: __( 'Files', 'vocalstack' ) },
+						{ value: 'link', label: __( 'Links', 'vocalstack' ) },
+						{ value: 'live', label: __( 'Live', 'vocalstack' ) },
+					] }
+					onChange={ setKind }
+					__nextHasNoMarginBottom
+				/>
+				{ tags.length > 0 && (
+					<SelectControl
+						className="vsa-filter"
+						label={ __( 'Tag', 'vocalstack' ) }
+						hideLabelFromVision
+						value={ tag }
+						options={ [ { value: '', label: __( 'All tags', 'vocalstack' ) }, ...tags.map( ( t ) => ( { value: t.id, label: t.name } ) ) ] }
+						onChange={ setTag }
+						__nextHasNoMarginBottom
+					/>
+				) }
 				<ToggleControl label={ __( 'From this site', 'vocalstack' ) } checked={ mine } onChange={ setMine } __nextHasNoMarginBottom />
 				{ selecting && (
 					<>
@@ -220,7 +267,7 @@ export default function TranscriptionsList( { startNew = false } ) {
 				<ul className="vsa-list" aria-label={ __( 'Transcriptions', 'vocalstack' ) }>
 					{ rows.length === 0 && (
 						<li className="vsa-empty">
-							{ search || mine
+							{ filtered
 								? __( 'No transcriptions match.', 'vocalstack' )
 								: lifecycle === 'active'
 								? __( 'No transcriptions yet. Transcribe a file, a link or a live stream with New transcription.', 'vocalstack' )
@@ -245,7 +292,7 @@ export default function TranscriptionsList( { startNew = false } ) {
 					<Button variant="secondary" onClick={ loadMore } isBusy={ loading } disabled={ loading }>
 						{ __( 'Load more', 'vocalstack' ) }
 					</Button>
-					{ search && <span className="vsa-muted">{ __( 'Search covers the transcriptions loaded so far.', 'vocalstack' ) }</span> }
+					{ mine && <span className="vsa-muted">{ __( '“From this site” covers the transcriptions loaded so far.', 'vocalstack' ) }</span> }
 				</div>
 			) }
 

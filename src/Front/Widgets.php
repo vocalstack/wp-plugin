@@ -13,6 +13,7 @@ use VocalStack\WP\Languages;
 
 use VocalStack\WP\Media;
 use VocalStack\WP\Text;
+use VocalStack\WP\Widgets\Library;
 use VocalStack\WP\Widgets\PlayerRoutes;
 use VocalStack\WP\Widgets\Policy;
 use VocalStack\WP\Widgets\Templates;
@@ -21,8 +22,10 @@ use VocalStack\WP\Widgets\Widgets as Schema;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * `[vocalstack_player]`, `[vocalstack_record]` and `[vocalstack_upload]`, and
- * the `vocalstack/player|record|upload` blocks, all render through render():
+ * `[vocalstack_player]`, `[vocalstack_record]`, `[vocalstack_upload]` and the
+ * read-only `[vocalstack_search]`, `[vocalstack_playlist]`,
+ * `[vocalstack_summary]`, `[vocalstack_download]` and `[vocalstack_clip]`, with
+ * the `vocalstack/<type>` block of each, all render through render():
  * the options are normalised by the widget schema, signed into a ticket, and
  * handed to the widget's template (which a theme can override, see
  * Templates). The browser code reads its configuration from the root's
@@ -34,7 +37,10 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Widgets {
 
-	const TYPES = array( 'player', 'record', 'upload' );
+	const TYPES = array( 'player', 'record', 'upload', 'search', 'playlist', 'summary', 'download', 'clip' );
+
+	/** The widgets made from what is already transcribed: nothing a visitor does in them is billed as a transcription. */
+	const READ_ONLY = array( 'search', 'playlist', 'summary', 'download', 'clip' );
 
 	/**
 	 * Hooks.
@@ -157,6 +163,13 @@ final class Widgets {
 			$args['languages'] = $translatable ? Languages::offered( $options, false ) : array();
 			$config['api']     = Settings::api_url();
 			$config['voices']  = array_values( array_column( array_filter( $args['languages'], fn( $l ) => ! empty( $l['voice'] ) ), 'code' ) );
+		} elseif ( in_array( $type, self::READ_ONLY, true ) ) {
+			$more = self::read_only_args( $type, $options );
+			if ( null === $more ) {
+				return self::unset_notice( $type );
+			}
+			$args   += $more['args'];
+			$config += $more['config'];
 		} else {
 			$limits          = Policy::effective( array( 'type' => $type ) + $options );
 			$args['allowed'] = Policy::may_use( $limits );
@@ -187,6 +200,112 @@ final class Widgets {
 		 */
 		$args = (array) apply_filters( 'vocalstack_widget_args', $args, $type );
 		return Templates::render( $type, $args );
+	}
+
+	/**
+	 * What a read-only widget's template and script need, or null when the
+	 * widget has nothing to show (no tag, no such file, no summary yet).
+	 *
+	 * @param string               $type    Widget type.
+	 * @param array<string, mixed> $options Its options.
+	 * @return array{args: array<string, mixed>, config: array<string, mixed>}|null
+	 */
+	private static function read_only_args( string $type, array $options ): ?array {
+		$args   = array( 'title' => (string) ( $options['title'] ?? '' ) );
+		$config = array();
+		if ( 'search' === $type || 'playlist' === $type ) {
+			if ( '' === trim( (string) $options['tag'] ) ) {
+				return null;
+			}
+			// A hit or an item opens in the player, whose script takes over the HTML the server sends.
+			self::enqueue( 'player' );
+			$config['api'] = Settings::api_url();
+			if ( 'search' === $type ) {
+				$args['placeholder'] = '' !== (string) $options['placeholder'] ? (string) $options['placeholder'] : __( 'Search what was said…', 'vocalstack' );
+				$args['field_id']    = wp_unique_id( 'vocalstack-search-' );
+			}
+		} elseif ( 'summary' === $type ) {
+			$summary = Library::summary( Library::transcription_of( $options ) );
+			if ( ! $summary ) {
+				return null;
+			}
+			$args['heading']    = $options['heading'] ? $summary['title'] : '';
+			$args['paragraphs'] = $summary['paragraphs'];
+		} elseif ( 'download' === $type ) {
+			$formats = Schema::download_formats( (string) $options['formats'] );
+			if ( ! $formats || '' === Library::transcription_of( $options ) ) {
+				return null;
+			}
+			$labels        = array(
+				'txt' => __( 'Text', 'vocalstack' ),
+				'md'  => __( 'Markdown', 'vocalstack' ),
+				'srt' => __( 'Subtitles (SRT)', 'vocalstack' ),
+				'vtt' => __( 'Subtitles (WebVTT)', 'vocalstack' ),
+				'pdf' => __( 'PDF', 'vocalstack' ),
+			);
+			$args['links'] = array();
+			foreach ( $formats as $format ) {
+				$args['links'][] = array(
+					'format' => $format,
+					'label'  => $labels[ $format ],
+					'url'    => add_query_arg(
+						array(
+							'ticket' => Schema::ticket( $type, $options ),
+							'format' => $format,
+						),
+						rest_url( 'vocalstack/v1/widgets/download' )
+					),
+				);
+			}
+		} elseif ( 'clip' === $type ) {
+			// A clip is a stretch with an end: without one it would quote the whole transcript.
+			$start = Schema::seconds( (string) $options['start'] ) ?? 0.0;
+			$end   = Schema::seconds( (string) $options['end'] );
+			if ( null === $end || $end <= $start ) {
+				return null;
+			}
+			$args['cite']    = (string) $options['cite'];
+			$args['text']    = '';
+			$config['start'] = $start;
+			$config['end']   = $end;
+			if ( 'media' === $options['source'] ) {
+				$id = (int) $options['id'];
+				if ( ! $id || ! Media::is_transcribable( $id ) || ! Transcript::is_viewable( $id ) ) {
+					return null;
+				}
+				$args['text']       = Library::words( Media::sentences( $id ), $start, $end );
+				$config['audioUrl'] = (string) wp_get_attachment_url( $id );
+				if ( '' === $args['text'] ) {
+					return null;
+				}
+			} elseif ( '' === Library::transcription_of( $options ) ) {
+				return null;
+			}
+		}
+		return array(
+			'args'   => $args,
+			'config' => $config,
+		);
+	}
+
+	/**
+	 * In place of a widget with nothing to show: nothing for visitors, a hint
+	 * for whoever can fix it.
+	 *
+	 * @param string $type Widget type.
+	 */
+	private static function unset_notice( string $type ): string {
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			return '';
+		}
+		$hints = array(
+			'search'   => __( 'VocalStack search: name a tag. It searches the transcriptions that carry it.', 'vocalstack' ),
+			'playlist' => __( 'VocalStack playlist: name a tag. It lists the transcriptions that carry it.', 'vocalstack' ),
+			'summary'  => __( 'VocalStack summary: this transcription has no summary yet. Write one on its Summary tab in VocalStack → Transcriptions.', 'vocalstack' ),
+			'download' => __( 'VocalStack download: choose a transcribed file or a transcription, and at least one format.', 'vocalstack' ),
+			'clip'     => __( 'VocalStack clip: choose a transcribed file or a transcription, and the times it runs from and to.', 'vocalstack' ),
+		);
+		return '<p class="vocalstack-widget-hint"><em>' . esc_html( $hints[ $type ] ?? '' ) . '</em></p>';
 	}
 
 	/**

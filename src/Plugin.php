@@ -35,6 +35,7 @@ final class Plugin {
 		Widgets\RecordRoutes::register();
 		Widgets\UploadRoutes::register();
 		Widgets\PlayerRoutes::register();
+		Widgets\Library::register();
 		Admin\SettingsPage::register();
 		Admin\MediaPanel::register();
 		Admin\EditorPanel::register();

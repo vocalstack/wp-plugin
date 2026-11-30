@@ -13,6 +13,8 @@ delete_option( 'vocalstack_settings' );
 delete_option( 'vocalstack_api_key' );
 delete_option( 'vocalstack_account' );
 delete_option( 'vocalstack_workspace' );
+delete_option( 'vocalstack_connect_issued' );
+delete_option( 'vocalstack_library_generation' );
 delete_option( 'vocalstack_widget_policy' );
 delete_option( 'vocalstack_db_version' );
 wp_clear_scheduled_hook( 'vocalstack_poll' );

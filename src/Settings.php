@@ -31,26 +31,34 @@ final class Settings {
 	 * - `captions`: add the transcript as a captions track to core Video blocks.
 	 * - `languages`: the listening languages players offer (translation and,
 	 *   where VocalStack has a voice, speech), billed to this account.
+	 * - `summary`: ask VocalStack for a title and summary with each new transcription.
+	 * - `public_tags`: the ids of the tags the search and playlist widgets may show.
 	 *
-	 * @return array{language: string, auto: string, speakers: string, captions: bool, languages: list<string>}
+	 * @return array{language: string, auto: string, speakers: string, captions: bool, languages: list<string>, summary: bool}
 	 */
 	public static function defaults(): array {
 		return array(
-			'language'  => '',
-			'auto'      => 'off',
-			'speakers'  => 'auto',
-			'captions'  => true,
-			'languages' => Languages::DEFAULT_OFFERED,
+			'language'    => '',
+			'auto'        => 'off',
+			'speakers'    => 'auto',
+			'captions'    => true,
+			'languages'   => Languages::DEFAULT_OFFERED,
+			'summary'     => false,
+			'public_tags' => array(),
 		);
 	}
 
 	/**
 	 * The settings a new transcription starts with, by VocalStack's names.
 	 *
-	 * @return array<string, string>
+	 * @return array<string, string|bool>
 	 */
 	public static function transcription(): array {
 		$settings = array( 'speakerLabels' => (string) self::get( 'speakers' ) );
+		if ( self::get( 'summary' ) ) {
+			$settings['summary'] = true;
+			$settings['title']   = true;
+		}
 		$language = (string) self::get( 'language' );
 		if ( '' !== $language ) {
 			$settings['spokenLanguage'] = $language;
@@ -96,6 +104,13 @@ final class Settings {
 		}
 		if ( isset( $input['captions'] ) ) {
 			$next['captions'] = (bool) $input['captions'];
+		}
+		if ( isset( $input['summary'] ) ) {
+			$next['summary'] = (bool) $input['summary'];
+		}
+		if ( isset( $input['public_tags'] ) && is_array( $input['public_tags'] ) ) {
+			$next['public_tags'] = array_values( array_unique( array_filter( array_map( 'strval', $input['public_tags'] ), fn( $id ) => (bool) preg_match( '/^[A-Za-z0-9_-]{1,64}$/', $id ) ) ) );
+			Widgets\Library::flush();
 		}
 		if ( isset( $input['languages'] ) && is_array( $input['languages'] ) ) {
 			$next['languages'] = array_values( array_unique( array_filter( array_map( 'strval', $input['languages'] ), fn( $c ) => (bool) preg_match( '/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/', $c ) ) ) );

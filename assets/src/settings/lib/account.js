@@ -9,6 +9,7 @@ import { vs, wp } from './api';
 let languagesPromise = null;
 let mePromise = null;
 let linksPromise = null;
+let tagsPromise = null;
 
 export function loadLanguages() {
 	languagesPromise ??= vs( 'languages' )
@@ -38,6 +39,36 @@ export function loadLinks( fresh = false ) {
 	return linksPromise;
 }
 
+/** The account's tags: { id, name, color }. `fresh` reads them again after one is made or deleted. */
+export function loadTags( fresh = false ) {
+	if ( fresh ) tagsPromise = null;
+	tagsPromise ??= vs( 'tags' )
+		.then( ( r ) => r?.tags ?? [] )
+		.catch( () => {
+			tagsPromise = null;
+			return [];
+		} );
+	return tagsPromise;
+}
+
+let publicTagsPromise = null;
+
+/** The ids of the tags the site publishes through the Search and Playlist widgets (Settings → Widgets). */
+export function loadPublicTags() {
+	publicTagsPromise ??= wp( 'settings' )
+		.then( ( r ) => r?.settings?.public_tags ?? [] )
+		.catch( () => {
+			publicTagsPromise = null;
+			return [];
+		} );
+	return publicTagsPromise;
+}
+
+/** Read them again next time: the settings were saved. */
+export function forgetPublicTags() {
+	publicTagsPromise = null;
+}
+
 function usePromise( load, initial ) {
 	const [ value, setValue ] = useState( initial );
 	useEffect( () => {
@@ -53,6 +84,8 @@ function usePromise( load, initial ) {
 export const useLanguages = () => usePromise( loadLanguages, [] );
 export const useMe = () => usePromise( loadMe, {} );
 export const useLinks = () => usePromise( loadLinks, {} );
+export const useTags = () => usePromise( loadTags, [] );
+export const usePublicTags = () => usePromise( loadPublicTags, [] );
 
 /** Language code → { name, native, flag }. */
 export function languageInfo( languages, code ) {

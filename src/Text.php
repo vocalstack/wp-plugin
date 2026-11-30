@@ -48,6 +48,48 @@ final class Text {
 	}
 
 	/**
+	 * Each sentence's words with their times, for highlighting the word being
+	 * spoken. VocalStack times words per segment, and a sentence can span
+	 * segments (or share one), so a sentence gets the words of its segments
+	 * that fall inside it. A sentence whose words don't spell its text (it was
+	 * corrected, or cut differently) gets none and is highlighted as a whole.
+	 *
+	 * @param array<string, mixed> $transcript VocalStack's `/transcript` answer.
+	 * @return array<int, list<array{0: float, 1: float, 2: string}>> Sentence id => `[start, end, text]` per word.
+	 */
+	public static function words( array $transcript ): array {
+		$segments = array();
+		foreach ( (array) ( $transcript['segments'] ?? array() ) as $segment ) {
+			if ( isset( $segment['seq'] ) && ! empty( $segment['words'] ) && is_array( $segment['words'] ) ) {
+				$segments[ (int) $segment['seq'] ] = $segment['words'];
+			}
+		}
+		$out = array();
+		if ( ! $segments ) {
+			return $out;
+		}
+		$squash = static fn( string $text ): string => trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
+		foreach ( (array) ( $transcript['sentences'] ?? array() ) as $sentence ) {
+			$start = (float) ( $sentence['start'] ?? 0 );
+			$end   = (float) ( $sentence['end'] ?? 0 );
+			$words = array();
+			foreach ( (array) ( $sentence['seqs'] ?? array() ) as $seq ) {
+				foreach ( $segments[ (int) $seq ] ?? array() as $word ) {
+					$text   = trim( (string) ( $word['text'] ?? '' ) );
+					$middle = ( (float) ( $word['start'] ?? 0 ) + (float) ( $word['end'] ?? 0 ) ) / 2;
+					if ( '' !== $text && $middle >= $start && $middle <= $end ) {
+						$words[] = array( round( (float) $word['start'], 2 ), round( (float) $word['end'], 2 ), $text );
+					}
+				}
+			}
+			if ( $words && isset( $sentence['sentenceId'] ) && $squash( implode( ' ', array_column( $words, 2 ) ) ) === $squash( (string) ( $sentence['text'] ?? '' ) ) ) {
+				$out[ (int) $sentence['sentenceId'] ] = $words;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * A time as `m:ss`, or `h:mm:ss` past an hour.
 	 *
 	 * @param float $seconds Seconds.

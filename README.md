@@ -43,6 +43,11 @@ Each widget is a block and a shortcode, with the same options.
 [vocalstack_record sources="stream:https://radio.example/live.mp3"]
 [vocalstack_upload accept="audio" max_upload_mb="100"]
 [vocalstack_transcript id="123" player="1"]
+[vocalstack_search tag="Podcast" meaning="1"]                search what was said, inside one tag
+[vocalstack_playlist tag="Podcast" limit="20"]               the tag's transcriptions, played in place
+[vocalstack_summary source="transcription" id="<transcription id>"]
+[vocalstack_download source="media" id="123" formats="txt,srt,vtt,pdf"]
+[vocalstack_clip source="media" id="123" start="1:30" end="1:52" cite="Ana"]
 ```
 
 Common options: `title`, `transcript`, `timestamps`, `speakers`, `style="card|minimal"`; record and upload also take `access="logged_in|roles|nobody"` with `roles="editor,author"`, and `label`.
@@ -50,6 +55,12 @@ Common options: `title`, `transcript`, `timestamps`, `speakers`, `style="card|mi
 - **Player.** A Media Library file plays from the site. A VocalStack transcription plays from VocalStack with a media token that reads only that transcription; `source="recording"` from before 0.4.0 is read as `transcription` (a saved recording id then says it is no longer available). A broadcast is followed over VocalStack's sockets: the transcript as it is spoken, the live audio on **Listen live** (WebCodecs browsers), and the last transcription between broadcasts. **Only public broadcasts**: the public API can't issue listener tokens for private ones.
 - **Record.** **Signed-in users only.** WordPress opens the recording and the browser streams to VocalStack with a socket URL good for that one transcription; the transcript appears as people speak. Tab audio works in Chrome and Edge on a computer. A stream source is fetched by VocalStack.
 - **Upload.** The file goes into the Media Library and is transcribed; the visitor sees the transcript when it is ready.
+- **Search and Playlist.** They show only the transcriptions that carry the tag the widget names, and only for tags an administrator has published in Settings → Widgets (tag a transcription on its page under Transcriptions). The site's key reads the whole workspace, so a published tag is the boundary: naming a tag in a shortcode is not enough to show it. Untagging a transcription, or unpublishing the tag, takes it out of search and playlists and stops the players they opened; cached results can show for a few minutes more. `meaning="1"` adds VocalStack's search by meaning, at most 40 an hour for the site (`vocalstack_vector_searches_per_hour`). A result opens a player at the line that was found.
+- **Summary.** VocalStack's title and summary of a transcription. A page view never orders one: write it on the transcription's Summary tab, or turn on "Write a title and summary for new transcriptions" in Settings → Transcription.
+- **Transcript download.** Links to the transcript as `txt`, `md`, `srt`, `vtt` or `pdf`.
+- **Clip.** The words said between `start` and `end`, with a button that plays that stretch. The audio address a visitor's browser gets is the whole recording's, as with the player: a clip is a quote, not a way to keep the rest private.
+
+The five above start no transcription, so they have no spending limit of their own. Their answers are cached and each visitor gets a small number of new searches and downloads a minute.
 
 ### Spending limits
 

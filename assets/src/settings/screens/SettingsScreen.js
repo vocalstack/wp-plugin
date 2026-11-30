@@ -18,7 +18,8 @@ import {
 import { useEffect, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import BalanceCard from '../BalanceCard';
-import { languageOptions, useLanguages } from '../lib/account';
+import UsageCard from '../UsageCard';
+import { forgetPublicTags, languageOptions, useLanguages, useTags } from '../lib/account';
 import { takeConnectNotice } from '../lib/config';
 import { navigate } from '../lib/router';
 import WorkspaceMark from '../components/WorkspaceMark';
@@ -49,6 +50,7 @@ const LANGUAGES = [
 
 export default function SettingsScreen( { section = 'account', onConnection } ) {
 	const languages = useLanguages();
+	const tags = useTags();
 	const [ state, setState ] = useState( null );
 	const [ key, setKey ] = useState( '' );
 	const [ busy, setBusy ] = useState( '' );
@@ -65,8 +67,11 @@ export default function SettingsScreen( { section = 'account', onConnection } ) 
 		try {
 			const next = await apiFetch( request );
 			setState( next );
+			forgetPublicTags();
 			onConnection?.( next.connection.source !== 'none' );
-			if ( success ) setNotice( { status: 'success', text: success } );
+			if ( next.revoked === false ) {
+				setNotice( { status: 'warning', text: __( 'Disconnected, but VocalStack could not be reached to revoke the key. Revoke it in VocalStack under Developers → API keys.', 'vocalstack' ) } );
+			} else if ( success ) setNotice( { status: 'success', text: success } );
 			return true;
 		} catch ( e ) {
 			setNotice( { status: 'error', text: e.message } );
@@ -114,7 +119,14 @@ export default function SettingsScreen( { section = 'account', onConnection } ) 
 
 	const account = (
 		<>
-			{ connected && <BalanceCard key={ connection.keyHint } /> }
+			{ connected && (
+				<BalanceCard
+					key={ connection.keyHint }
+					onReconnect={ connection.editable && connection.connect ? () => connectWithVocalStack( 'reconnect' ) : undefined }
+					reconnecting={ !! busy }
+				/>
+			) }
+			{ connected && <UsageCard key={ `usage:${ connection.keyHint }` } /> }
 			<Card>
 				<CardHeader>
 					<h2>{ __( 'Connection', 'vocalstack' ) }</h2>
@@ -150,7 +162,7 @@ export default function SettingsScreen( { section = 'account', onConnection } ) 
 							{ ! connection.editable && <p className="description">{ __( 'The key is set by VOCALSTACK_API_KEY in wp-config.php.', 'vocalstack' ) }</p> }
 							{ connection.editable && connection.connect && workspace && (
 								<p className="description">
-									{ __( 'Change opens VocalStack, where you pick another workspace. Connecting again makes a new key; the old one keeps working until it is revoked in VocalStack under Developers → API keys.', 'vocalstack' ) }
+									{ __( 'Change opens VocalStack, where you pick another workspace. Connecting again makes a new key; the old one keeps working until it is revoked in VocalStack under Developers → API keys. Disconnect asks VocalStack to revoke the key Connect gave this site.', 'vocalstack' ) }
 								</p>
 							) }
 							{ connection.editable && connection.connect && ! workspace && (
@@ -257,6 +269,13 @@ export default function SettingsScreen( { section = 'account', onConnection } ) 
 					help={ __( 'Labels who is talking, so transcripts show speakers and break paragraphs where the speaker changes. Applies to new transcriptions.', 'vocalstack' ) }
 					__nextHasNoMarginBottom
 				/>
+				<ToggleControl
+					label={ __( 'Write a title and summary for new transcriptions', 'vocalstack' ) }
+					checked={ Boolean( settings.summary ) }
+					onChange={ ( v ) => setSetting( 'summary', v ) }
+					help={ __( 'VocalStack summarises each transcription of a minute or more once it finishes. The Summary widget shows it on your pages.', 'vocalstack' ) }
+					__nextHasNoMarginBottom
+				/>
 				{ save }
 			</CardBody>
 		</Card>
@@ -343,7 +362,37 @@ export default function SettingsScreen( { section = 'account', onConnection } ) 
 		[ 'display', __( 'Display', 'vocalstack' ) ],
 		[ 'widgets', __( 'Widgets', 'vocalstack' ) ],
 	];
-	const content = { account, transcription, display, widgets: <WidgetPolicy /> }[ section ] ?? account;
+	const published = settings.public_tags ?? [];
+	const widgets = (
+		<>
+			<Card>
+				<CardHeader>
+					<h2>{ __( 'Published tags', 'vocalstack' ) }</h2>
+				</CardHeader>
+				<CardBody>
+					<p>
+						{ __( 'The Search and Playlist widgets show the transcriptions that carry a tag. Only the tags ticked here can be used: anyone who can write a shortcode could otherwise show a tag’s transcriptions to visitors.', 'vocalstack' ) }
+					</p>
+					{ tags.length === 0 ? (
+						<p className="vsa-muted">{ __( 'No tags yet. Open a transcription under Transcriptions and add a tag to it.', 'vocalstack' ) }</p>
+					) : (
+						tags.map( ( tag ) => (
+							<ToggleControl
+								key={ tag.id }
+								label={ tag.name }
+								checked={ published.includes( tag.id ) }
+								onChange={ ( on ) => setSetting( 'public_tags', on ? [ ...published, tag.id ] : published.filter( ( id ) => id !== tag.id ) ) }
+								__nextHasNoMarginBottom
+							/>
+						) )
+					) }
+					{ save }
+				</CardBody>
+			</Card>
+			<WidgetPolicy />
+		</>
+	);
+	const content = { account, transcription, display, widgets }[ section ] ?? account;
 
 	return (
 		<div className="vocalstack-settings vsa-screen">
