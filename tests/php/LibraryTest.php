@@ -558,11 +558,14 @@ final class LibraryTest extends \WP_UnitTestCase {
 		$this->assertStringContainsString( 'name a tag', FrontWidgets::shortcode( 'search', array() ) );
 	}
 
-	public function test_new_transcriptions_ask_for_a_summary_when_the_site_wants_one(): void {
-		$this->assertArrayNotHasKey( 'summary', Settings::transcription() );
-		Settings::update( array( 'summary' => true ) );
+	public function test_new_transcriptions_ask_for_a_summary_unless_the_site_turns_it_off(): void {
 		$this->assertTrue( Settings::transcription()['summary'] );
 		$this->assertTrue( Settings::transcription()['title'] );
+		$this->assertTrue( Settings::transcription()['summaryTranslations'] );
+		Settings::update( array( 'summary' => false ) );
+		$this->assertArrayNotHasKey( 'summary', Settings::transcription() );
+		$this->assertArrayNotHasKey( 'title', Settings::transcription() );
+		$this->assertArrayNotHasKey( 'summaryTranslations', Settings::transcription() );
 	}
 
 	public function test_the_pass_through_takes_the_new_reads_and_still_refuses_credentials(): void {
