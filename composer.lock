@@ -4,20 +4,20 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b29e2951bd2bb73da1c36e3ff8977cba",
+    "content-hash": "12c8f90e2533ffd6cc8694cc262b5151",
     "packages": [
         {
             "name": "vocalstack/sdk",
-            "version": "v2.5.1",
+            "version": "v2.8.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/vocalstack/php-sdk.git",
-                "reference": "77b28e3c8fed0a230f28e1220bbfe0734c6d9f9e"
+                "reference": "97e944a67fd24d193afcd98d2efd95c59ecb4677"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/vocalstack/php-sdk/zipball/77b28e3c8fed0a230f28e1220bbfe0734c6d9f9e",
-                "reference": "77b28e3c8fed0a230f28e1220bbfe0734c6d9f9e",
+                "url": "https://api.github.com/repos/vocalstack/php-sdk/zipball/97e944a67fd24d193afcd98d2efd95c59ecb4677",
+                "reference": "97e944a67fd24d193afcd98d2efd95c59ecb4677",
                 "shasum": ""
             },
             "require": {
@@ -63,7 +63,7 @@
                 "issues": "https://github.com/vocalstack/php-sdk/issues",
                 "source": "https://github.com/vocalstack/php-sdk"
             },
-            "time": "2026-11-29T03:00:08+00:00"
+            "time": "2026-12-02T22:38:35+00:00"
         }
     ],
     "packages-dev": [
