@@ -18,7 +18,7 @@ import { canCaptureTab, requestStream } from '../../widgets/shared/capture';
 function settingsOf( language, speakers, summary = false ) {
 	const settings = { speakerLabels: speakers };
 	if ( language ) settings.spokenLanguage = language;
-	if ( summary ) Object.assign( settings, { summary: true, title: true } );
+	if ( summary ) Object.assign( settings, { summary: true, title: true, summaryTranslations: true } );
 	return settings;
 }
 

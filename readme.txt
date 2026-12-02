@@ -4,7 +4,7 @@ Tags: transcription, captions, podcast, speech to text, subtitles
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 0.5.0
+Stable tag: 0.5.1
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -94,6 +94,9 @@ In Settings, press Change next to the workspace and pick another one in VocalSta
 One-click Connect needs a site served over https (or a local site on localhost). On a plain http site, paste an API key.
 
 == Changelog ==
+
+= 0.5.1 =
+* New transcriptions ask VocalStack for a title, a summary and its translations by default (Settings → Write a title and summary for new transcriptions turns it off). A site whose settings were saved under 0.5.0 keeps the choice it saved.
 
 = 0.5.0 =
 * The player and the transcript highlight the word being spoken, and a click on a word jumps to it. Media Library files transcribed before this version highlight by sentence until their transcript is read again (correct a line, or transcribe again).

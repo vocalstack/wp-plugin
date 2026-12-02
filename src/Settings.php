@@ -31,7 +31,7 @@ final class Settings {
 	 * - `captions`: add the transcript as a captions track to core Video blocks.
 	 * - `languages`: the listening languages players offer (translation and,
 	 *   where VocalStack has a voice, speech), billed to this account.
-	 * - `summary`: ask VocalStack for a title and summary with each new transcription.
+	 * - `summary`: ask VocalStack for a title, a summary and its translations with each new transcription.
 	 * - `public_tags`: the ids of the tags the search and playlist widgets may show.
 	 *
 	 * @return array{language: string, auto: string, speakers: string, captions: bool, languages: list<string>, summary: bool}
@@ -43,7 +43,7 @@ final class Settings {
 			'speakers'    => 'auto',
 			'captions'    => true,
 			'languages'   => Languages::DEFAULT_OFFERED,
-			'summary'     => false,
+			'summary'     => true,
 			'public_tags' => array(),
 		);
 	}
@@ -56,8 +56,9 @@ final class Settings {
 	public static function transcription(): array {
 		$settings = array( 'speakerLabels' => (string) self::get( 'speakers' ) );
 		if ( self::get( 'summary' ) ) {
-			$settings['summary'] = true;
-			$settings['title']   = true;
+			$settings['summary']             = true;
+			$settings['title']               = true;
+			$settings['summaryTranslations'] = true;
 		}
 		$language = (string) self::get( 'language' );
 		if ( '' !== $language ) {

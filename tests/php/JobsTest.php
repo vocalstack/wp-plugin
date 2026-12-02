@@ -45,11 +45,20 @@ final class JobsTest extends TestCase {
 		Jobs::start( $this->audio() );
 		$this->assertSame(
 			array(
-				'speakerLabels'  => 'auto',
-				'spokenLanguage' => 'ro',
+				'speakerLabels'       => 'auto',
+				'summary'             => true,
+				'title'               => true,
+				'summaryTranslations' => true,
+				'spokenLanguage'      => 'ro',
 			),
 			$this->vs->calls[0][1]['settings']
 		);
+	}
+
+	public function test_the_title_and_summary_can_be_turned_off(): void {
+		Settings::update( array( 'summary' => false ) );
+		Jobs::start( $this->audio() );
+		$this->assertSame( array( 'speakerLabels' => 'auto' ), $this->vs->calls[0][1]['settings'] );
 	}
 
 	public function test_auto_detect_sends_no_language_and_is_remembered(): void {
