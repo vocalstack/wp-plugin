@@ -4,7 +4,7 @@ Tags: transcription, captions, podcast, speech to text, subtitles
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 0.5.1
+Stable tag: 0.6.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -94,6 +94,12 @@ In Settings, press Change next to the workspace and pick another one in VocalSta
 One-click Connect needs a site served over https (or a local site on localhost). On a plain http site, paste an API key.
 
 == Changelog ==
+
+= 0.6.0 =
+* Metadata and tags from your content: Settings → Transcription → Metadata and tags maps each Media Library file, and the post it is attached to, onto its transcription's VocalStack metadata (recorded, location, event, description, external id, external link, episode, license, and your own fields from any custom field or a fixed text) and its tags (the terms of the taxonomies you pick). They go with each new transcription and again when the file or its post is saved with changed values; a value cleared on the site is cleared in VocalStack, and tags or fields set in VocalStack itself are left alone. The external id is the file's ID unless you change it; a transcription made again takes it over from the earlier one, and an id another transcription already has is reported on the edit screen instead of stopping the transcription.
+* The file's transcript panel lists the metadata and tags sent for it.
+* A transcription's page has a Details tab to read and change its metadata, by the workspace's fields.
+* Built on the VocalStack PHP SDK 2.8.
 
 = 0.5.1 =
 * New transcriptions ask VocalStack for a title, a summary and its translations by default (Settings → Write a title and summary for new transcriptions turns it off). A site whose settings were saved under 0.5.0 keeps the choice it saved.

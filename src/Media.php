@@ -148,6 +148,10 @@ final class Media {
 			'sentences'       => self::sentences( $id ),
 			'language'        => (string) get_post_meta( $id, self::LANGUAGE, true ),
 			'transcribedAt'   => (string) get_post_meta( $id, self::TRANSCRIBED_AT, true ),
+			// What the plugin last sent to VocalStack from the site's content.
+			'metadata'        => (object) Metadata::sent( $id )['metadata'],
+			'tags'            => Metadata::sent( $id )['tags'],
+			'metadataError'   => (string) get_post_meta( $id, Metadata::ERROR, true ),
 		);
 	}
 

@@ -31,6 +31,19 @@ A VocalStack API key belongs to one **workspace**: everything the site makes wit
 
 After a change, transcripts saved with Media Library files stay. A job that was still running in the old workspace fails with a sentence saying it belongs to another workspace, and the file can be transcribed again.
 
+## Metadata and tags
+
+**Settings → Transcription → Metadata and tags** maps a Media Library file, and the post it is attached to ("Post" below), onto its VocalStack transcription (`src/Metadata.php`):
+
+- **System fields:** `recordedAt`, `location`, `event`, `description`, `externalId`, `externalUrl`, `episode` (a number), `license`. Each comes from one source: the file's ID, title, caption, description, upload date, address or attachment page; the post's ID, title, excerpt, permalink (published posts only) or publish date; a custom field of the file (`meta:<key>`) or of the post (`parent_meta:<key>`); or fixed text (`text:<value>`). A value that does not fit the field (a date that does not parse, an episode that is not a number, a link that is not one) is left out.
+- **External id** defaults to the file's ID, so a new site sends it with no setup. VocalStack keeps it unique per workspace: transcribing a file again first clears it on the earlier transcription, and an id another transcription already has starts the transcription without it and shows a notice on the edit screen (and in the transcript panel).
+- **Your own fields:** `[{ key, source }]`, sent under `metadata.custom.<key>`; VocalStack makes a field it does not have yet, typed by the value. Up to 30.
+- **Tags:** the terms of the chosen taxonomies on the file and on its post. Tags are matched by name in any case; a missing one is made.
+- **When:** with every new transcription, and on every save of the file or of its post (`wp_after_insert_post`, so block editor terms count), only when the mapped values changed since the last send (a fingerprint in `_vocalstack_meta_sent`). Only keys and tags the plugin sent are ever cleared or untagged. A refusal is kept in `_vocalstack_meta_error` and the next save tries again.
+- **Filter:** `vocalstack_metadata` (`array{metadata, tags}`, attachment ID) changes what is sent.
+
+A transcription's page under **Transcriptions** has a **Details** tab with the workspace's fields (`GET /v1/metadata-fields`) to read and change its metadata; only changed fields are sent, an emptied one is cleared. Widgets do not show metadata: the site's key reads private fields too.
+
 ## Widgets
 
 Each widget is a block and a shortcode, with the same options.

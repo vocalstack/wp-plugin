@@ -28,6 +28,7 @@ final class Plugin {
 		Media::register();
 		Jobs::register();
 		Lock::register();
+		Metadata::register();
 		Rest\Routes::register();
 		Rest\Proxy::register();
 		Rest\AdminRoutes::register();

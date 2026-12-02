@@ -33,18 +33,27 @@ final class Settings {
 	 *   where VocalStack has a voice, speech), billed to this account.
 	 * - `summary`: ask VocalStack for a title, a summary and its translations with each new transcription.
 	 * - `public_tags`: the ids of the tags the search and playlist widgets may show.
+	 * - `metadata`: where each of VocalStack's system metadata fields comes from,
+	 *   by field key; a source of Metadata::SOURCES, `meta:<key>`,
+	 *   `parent_meta:<key>` or `text:<value>`, '' for none.
+	 * - `metadata_custom`: `[{ key, source }]`, the workspace's own fields.
+	 * - `tag_taxonomies`: taxonomies whose terms (on the file and on the post it
+	 *   is attached to) become the transcription's tags.
 	 *
 	 * @return array{language: string, auto: string, speakers: string, captions: bool, languages: list<string>, summary: bool}
 	 */
 	public static function defaults(): array {
 		return array(
-			'language'    => '',
-			'auto'        => 'off',
-			'speakers'    => 'auto',
-			'captions'    => true,
-			'languages'   => Languages::DEFAULT_OFFERED,
-			'summary'     => true,
-			'public_tags' => array(),
+			'language'        => '',
+			'auto'            => 'off',
+			'speakers'        => 'auto',
+			'captions'        => true,
+			'languages'       => Languages::DEFAULT_OFFERED,
+			'summary'         => true,
+			'public_tags'     => array(),
+			'metadata'        => Metadata::default_map(),
+			'metadata_custom' => array(),
+			'tag_taxonomies'  => array(),
 		);
 	}
 
@@ -112,6 +121,32 @@ final class Settings {
 		if ( isset( $input['public_tags'] ) && is_array( $input['public_tags'] ) ) {
 			$next['public_tags'] = array_values( array_unique( array_filter( array_map( 'strval', $input['public_tags'] ), fn( $id ) => (bool) preg_match( '/^[A-Za-z0-9_-]{1,64}$/', $id ) ) ) );
 			Widgets\Library::flush();
+		}
+		if ( isset( $input['metadata'] ) && is_array( $input['metadata'] ) ) {
+			$map = Metadata::default_map();
+			foreach ( array_keys( $map ) as $key ) {
+				if ( array_key_exists( $key, $input['metadata'] ) ) {
+					$map[ $key ] = Metadata::clean_source( (string) $input['metadata'][ $key ] );
+				}
+			}
+			$next['metadata'] = $map;
+		}
+		if ( isset( $input['metadata_custom'] ) && is_array( $input['metadata_custom'] ) ) {
+			$custom = array();
+			foreach ( $input['metadata_custom'] as $row ) {
+				$key    = is_array( $row ) ? (string) ( $row['key'] ?? '' ) : '';
+				$source = is_array( $row ) ? Metadata::clean_source( (string) ( $row['source'] ?? '' ) ) : '';
+				if ( Metadata::is_custom_key( $key ) && '' !== $source && ! isset( $custom[ strtolower( $key ) ] ) ) {
+					$custom[ strtolower( $key ) ] = array(
+						'key'    => $key,
+						'source' => $source,
+					);
+				}
+			}
+			$next['metadata_custom'] = array_slice( array_values( $custom ), 0, Metadata::MAX_CUSTOM );
+		}
+		if ( isset( $input['tag_taxonomies'] ) && is_array( $input['tag_taxonomies'] ) ) {
+			$next['tag_taxonomies'] = array_values( array_unique( array_filter( array_map( 'strval', $input['tag_taxonomies'] ), fn( $t ) => (bool) preg_match( '/^[a-z0-9_-]{1,32}$/', $t ) ) ) );
 		}
 		if ( isset( $input['languages'] ) && is_array( $input['languages'] ) ) {
 			$next['languages'] = array_values( array_unique( array_filter( array_map( 'strval', $input['languages'] ), fn( $c ) => (bool) preg_match( '/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/', $c ) ) ) );

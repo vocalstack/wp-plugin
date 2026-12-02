@@ -40,6 +40,7 @@ final class Proxy {
 			'billing/usage',
 			'languages',
 			'tags',
+			'metadata-fields',
 			'realtime/capabilities',
 			// The account's RTMP ingest, for the Live tab's streaming-software source.
 			'rtmp',
@@ -65,6 +66,7 @@ final class Proxy {
 		'POST'   => array(
 			'tags',
 			'tags/{id}/transcriptions',
+			'metadata-fields',
 			'corrections/{id}/revert',
 			'transcriptions',
 			'transcriptions/live',
@@ -93,6 +95,7 @@ final class Proxy {
 		),
 		'PATCH'  => array(
 			'tags/{id}',
+			'metadata-fields/{id}',
 			'transcriptions/{id}',
 			'broadcasts/{id}',
 			'share-links/{id}',
@@ -103,6 +106,7 @@ final class Proxy {
 		),
 		'DELETE' => array(
 			'tags/{id}',
+			'metadata-fields/{id}',
 			'transcriptions/{id}/broadcasts/{id}',
 			'broadcasts/{id}/audio-sources/{id}',
 			'share-links/{id}',

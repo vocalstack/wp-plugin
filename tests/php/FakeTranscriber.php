@@ -50,13 +50,27 @@ final class FakeTranscriber implements Transcriber {
 		),
 	);
 
+	/** @var array<string, TranscriberError> Thrown by the next call of that name, once. */
+	public array $fail_on = array();
+
+	/** @var list<array{id: string, name: string}> The workspace's tags. */
+	public array $tags = array();
+
+	/** @var array<string, list<string>> Transcription ids by tag id. */
+	public array $tagged = array();
+
 	/** @var TranscriberError|null Thrown by the next call. */
 	public ?TranscriberError $fail = null;
 
 	/**
 	 * Throw the queued failure, once.
 	 */
-	private function maybe_fail(): void {
+	private function maybe_fail( string $call = '' ): void {
+		if ( isset( $this->fail_on[ $call ] ) ) {
+			$e = $this->fail_on[ $call ];
+			unset( $this->fail_on[ $call ] );
+			throw $e;
+		}
 		if ( $this->fail ) {
 			$e          = $this->fail;
 			$this->fail = null;
@@ -101,9 +115,9 @@ final class FakeTranscriber implements Transcriber {
 		return $this->billing;
 	}
 
-	public function start( Source $source, string $name, string $idempotency_key, array $settings = array() ): array {
-		$this->calls[] = array( 'start', compact( 'source', 'name', 'idempotency_key', 'settings' ) );
-		$this->maybe_fail();
+	public function start( Source $source, string $name, string $idempotency_key, array $settings = array(), array $metadata = array() ): array {
+		$this->calls[] = array( 'start', compact( 'source', 'name', 'idempotency_key', 'settings', 'metadata' ) );
+		$this->maybe_fail( 'start' );
 		return array( 'transcriptionId' => 'tr_1' );
 	}
 
@@ -122,6 +136,46 @@ final class FakeTranscriber implements Transcriber {
 		$this->calls[] = array( 'transcript', $transcription_id );
 		$this->maybe_fail();
 		return $this->transcript;
+	}
+
+	public function update_metadata( string $transcription_id, array $metadata ): array {
+		$this->calls[] = array( 'update_metadata', compact( 'transcription_id', 'metadata' ) );
+		$this->maybe_fail( 'update_metadata' );
+		return array( 'id' => $transcription_id );
+	}
+
+	public function tags(): array {
+		$this->calls[] = array( 'tags', null );
+		$this->maybe_fail( 'tags' );
+		return $this->tags;
+	}
+
+	public function create_tag( string $name ): array {
+		$this->calls[] = array( 'create_tag', $name );
+		$this->maybe_fail( 'create_tag' );
+		$tag          = array(
+			'id'   => 'tag_' . ( count( $this->tags ) + 1 ),
+			'name' => $name,
+		);
+		$this->tags[] = $tag;
+		return $tag;
+	}
+
+	public function tag_transcriptions( string $tag_id, array $add, array $remove = array() ): void {
+		$this->calls[] = array( 'tag_transcriptions', compact( 'tag_id', 'add', 'remove' ) );
+		$this->maybe_fail( 'tag_transcriptions' );
+		$now                     = array_values( array_diff( array_unique( array_merge( $this->tagged[ $tag_id ] ?? array(), $add ) ), $remove ) );
+		$this->tagged[ $tag_id ] = $now;
+	}
+
+	/**
+	 * The arguments of every call of one name.
+	 *
+	 * @param string $name The call.
+	 * @return list<mixed>
+	 */
+	public function args( string $name ): array {
+		return array_values( array_map( fn( $c ) => $c[1], array_filter( $this->calls, fn( $c ) => $c[0] === $name ) ) );
 	}
 
 	/**

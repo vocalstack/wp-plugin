@@ -17,6 +17,52 @@ const PHASES = {
 	transcribing: __( 'Transcribing', 'vocalstack' ),
 };
 
+const LABELS = {
+	recordedAt: __( 'Recorded', 'vocalstack' ),
+	location: __( 'Location', 'vocalstack' ),
+	event: __( 'Event', 'vocalstack' ),
+	description: __( 'Description', 'vocalstack' ),
+	externalId: __( 'External id', 'vocalstack' ),
+	externalUrl: __( 'External link', 'vocalstack' ),
+	episode: __( 'Episode', 'vocalstack' ),
+	license: __( 'License', 'vocalstack' ),
+};
+
+const shown = ( value ) => ( Array.isArray( value ) ? value.join( ', ' ) : String( value ) );
+
+/**
+ * What the plugin sent to VocalStack from this file and its post.
+ *
+ * @param {Object}   props
+ * @param {Object}   props.metadata The metadata sent.
+ * @param {string[]} props.tags     The tags sent.
+ */
+function SentMetadata( { metadata, tags } ) {
+	const rows = [
+		...Object.entries( metadata ?? {} )
+			.filter( ( [ key ] ) => key !== 'custom' )
+			.map( ( [ key, value ] ) => [ LABELS[ key ] ?? key, shown( value ) ] ),
+		...Object.entries( metadata?.custom ?? {} ).map( ( [ key, value ] ) => [ key, shown( value ) ] ),
+	];
+	if ( ! rows.length && ! tags?.length ) return null;
+	return (
+		<dl className="vocalstack-panel__metadata">
+			{ rows.map( ( [ label, value ] ) => (
+				<div key={ label }>
+					<dt>{ label }</dt>
+					<dd>{ value }</dd>
+				</div>
+			) ) }
+			{ tags?.length > 0 && (
+				<div>
+					<dt>{ __( 'Tags', 'vocalstack' ) }</dt>
+					<dd>{ tags.join( ', ' ) }</dd>
+				</div>
+			) }
+		</dl>
+	);
+}
+
 const path = ( id, action = '' ) => `/vocalstack/v1/media/${ id }${ action ? `/${ action }` : '' }`;
 
 export default function TranscribePanel( { id, compact = false } ) {
@@ -102,6 +148,12 @@ export default function TranscribePanel( { id, compact = false } ) {
 				</Notice>
 			) }
 
+			{ data.metadataError && (
+				<Notice status="warning" isDismissible={ false }>
+					{ data.metadataError }
+				</Notice>
+			) }
+
 			{ pending ? (
 				<div className="vocalstack-panel__progress">
 					<progress max="100" value={ pct } />
@@ -115,6 +167,8 @@ export default function TranscribePanel( { id, compact = false } ) {
 					{ data.transcript ? __( 'Transcribe again', 'vocalstack' ) : __( 'Transcribe', 'vocalstack' ) }
 				</Button>
 			) }
+
+			{ ! compact && <SentMetadata metadata={ data.metadata } tags={ data.tags } /> }
 
 			{ data.transcript && ! compact && (
 				<>

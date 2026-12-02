@@ -26,6 +26,28 @@
 		gap: 8px;
 	}
 
+	&__metadata {
+		display: grid;
+		gap: 2px;
+		margin: 0;
+		width: 100%;
+
+		div {
+			display: flex;
+			gap: 8px;
+		}
+
+		dt {
+			flex: 0 0 120px;
+			color: #646970;
+		}
+
+		dd {
+			margin: 0;
+			overflow-wrap: anywhere;
+		}
+	}
+
 	.description {
 		margin: 0;
 	}

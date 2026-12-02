@@ -25,6 +25,7 @@ import { navigate } from '../lib/router';
 import WorkspaceMark from '../components/WorkspaceMark';
 import WidgetPolicy from './WidgetPolicy';
 import ListeningLanguages from '../components/ListeningLanguages';
+import MetadataMapping from '../components/MetadataMapping';
 
 const LANGUAGES = [
 	[ '', __( 'Detect automatically', 'vocalstack' ) ],
@@ -281,6 +282,18 @@ export default function SettingsScreen( { section = 'account', onConnection } ) 
 		</Card>
 	);
 
+	const mapping = (
+		<Card>
+			<CardHeader>
+				<h2>{ __( 'Metadata and tags', 'vocalstack' ) }</h2>
+			</CardHeader>
+			<CardBody>
+				<MetadataMapping settings={ settings } onChange={ setSetting } taxonomies={ state.taxonomies ?? [] } />
+				{ save }
+			</CardBody>
+		</Card>
+	);
+
 	const display = (
 		<>
 			<Card>
@@ -392,7 +405,7 @@ export default function SettingsScreen( { section = 'account', onConnection } ) 
 			<WidgetPolicy />
 		</>
 	);
-	const content = { account, transcription, display, widgets }[ section ] ?? account;
+	const content = { account, transcription: <>{ transcription }{ mapping }</>, display, widgets }[ section ] ?? account;
 
 	return (
 		<div className="vocalstack-settings vsa-screen">

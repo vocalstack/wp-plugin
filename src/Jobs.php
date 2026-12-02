@@ -73,7 +73,18 @@ final class Jobs {
 		$name     = get_the_title( $id );
 		$settings = $settings ?? Settings::transcription();
 		try {
-			$started = Plugin::transcriber()->start( $source, '' !== $name ? $name : wp_basename( (string) get_attached_file( $id ) ), $key, $settings );
+			$name    = '' !== $name ? $name : wp_basename( (string) get_attached_file( $id ) );
+			$tries   = 0;
+			$started = Metadata::start_with(
+				$id,
+				function ( array $metadata ) use ( $source, $name, &$key, &$tries, $settings ) {
+					// A second try (without a clashing external id) is another request.
+					if ( $tries++ > 0 ) {
+						$key = wp_generate_uuid4();
+					}
+					return Plugin::transcriber()->start( $source, $name, $key, $settings, $metadata );
+				}
+			);
 		} catch ( TranscriberError $e ) {
 			Lock::release( $lock );
 			self::fail( $id, $e->getMessage(), $e->error_code );

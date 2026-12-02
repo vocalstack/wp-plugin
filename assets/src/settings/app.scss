@@ -1317,3 +1317,32 @@ $vsa-mono: Menlo, Consolas, monospace;
 	border-radius: 3px;
 	box-shadow: 0 0 0 2px #2271b1;
 }
+
+.vsa-mapping {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	max-width: 720px;
+
+	h3 {
+		margin: 12px 0 0;
+	}
+
+	&__source {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		align-items: flex-end;
+
+		> * {
+			flex: 1 1 220px;
+		}
+	}
+
+	&__row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		align-items: flex-end;
+	}
+}

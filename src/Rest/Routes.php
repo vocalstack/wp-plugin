@@ -342,7 +342,27 @@ final class Routes {
 				'connect'   => Connect::available(),
 			),
 			'dashboardUrl' => Settings::dashboard_url(),
+			'taxonomies'   => self::taxonomies(),
 		);
+	}
+
+	/**
+	 * The taxonomies whose terms can become tags: every public one.
+	 *
+	 * @return list<array{name: string, label: string}>
+	 */
+	private static function taxonomies(): array {
+		$out = array();
+		foreach ( get_taxonomies( array( 'public' => true ), 'objects' ) as $taxonomy ) {
+			if ( 'post_format' === $taxonomy->name ) {
+				continue;
+			}
+			$out[] = array(
+				'name'  => $taxonomy->name,
+				'label' => (string) $taxonomy->labels->name,
+			);
+		}
+		return $out;
 	}
 
 	/**

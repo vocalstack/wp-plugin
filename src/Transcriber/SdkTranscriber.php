@@ -86,12 +86,16 @@ final class SdkTranscriber implements Transcriber {
 	 * @param string               $name            The transcription's name.
 	 * @param string               $idempotency_key The same key never starts two jobs.
 	 * @param array<string, mixed> $settings        Transcription settings, by their wire names.
+	 * @param array<string, mixed> $metadata        The transcription's metadata.
 	 * @throws TranscriberError On failure, or when the answer carries no job.
 	 */
-	public function start( Source $source, string $name, string $idempotency_key, array $settings = array() ): array {
+	public function start( Source $source, string $name, string $idempotency_key, array $settings = array(), array $metadata = array() ): array {
 		$fields = array( 'name' => $name );
 		if ( $settings ) {
 			$fields['settings'] = $settings;
+		}
+		if ( $metadata ) {
+			$fields['metadata'] = $metadata;
 		}
 		$created          = $this->call(
 			fn() => $source->is_file()
@@ -133,5 +137,47 @@ final class SdkTranscriber implements Transcriber {
 	 */
 	public function transcript( string $transcription_id ): array {
 		return $this->call( fn() => $this->vs->transcriptions->transcript( $transcription_id ) );
+	}
+
+	/**
+	 * Change the transcription's metadata.
+	 *
+	 * @param string               $transcription_id The transcription.
+	 * @param array<string, mixed> $metadata         A MetadataPatch.
+	 * @throws TranscriberError On failure.
+	 */
+	public function update_metadata( string $transcription_id, array $metadata ): array {
+		return $this->call( fn() => $this->vs->transcriptions->update( $transcription_id, array( 'metadata' => $metadata ) ) );
+	}
+
+	/**
+	 * Every tag of the workspace.
+	 *
+	 * @throws TranscriberError On failure.
+	 */
+	public function tags(): array {
+		return $this->call( fn() => $this->vs->tags->list() );
+	}
+
+	/**
+	 * Make a tag.
+	 *
+	 * @param string $name Its name.
+	 * @throws TranscriberError On failure.
+	 */
+	public function create_tag( string $name ): array {
+		return $this->call( fn() => $this->vs->tags->create( array( 'name' => $name ) ) );
+	}
+
+	/**
+	 * Tag and untag transcriptions.
+	 *
+	 * @param string   $tag_id The tag.
+	 * @param string[] $add    Transcriptions to tag.
+	 * @param string[] $remove Transcriptions to untag.
+	 * @throws TranscriberError On failure.
+	 */
+	public function tag_transcriptions( string $tag_id, array $add, array $remove = array() ): void {
+		$this->call( fn() => $this->vs->tags->tagTranscriptions( $tag_id, array_values( $add ), array_values( $remove ) ) );
 	}
 }

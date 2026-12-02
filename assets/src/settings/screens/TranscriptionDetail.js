@@ -16,6 +16,7 @@ import { TranscriptView } from '../components/Player';
 import Corrections from '../components/Corrections';
 import ShareLinks from '../components/ShareLinks';
 import TranscriptionTags from '../components/Tags';
+import TranscriptionMetadata from '../components/Metadata';
 import VoiceTracks from '../components/VoiceTracks';
 import TranscriptionWidget from '../components/TranscriptionWidget';
 import { ApiBadge, Chip, ErrorNotice, LangLabel, PageHeader, PurgeModal, RowIcon } from '../components/ui';
@@ -358,6 +359,7 @@ export default function TranscriptionDetail( { id } ) {
 	const tabs = [
 		{ name: 'transcript', title: __( 'Transcript', 'vocalstack' ) },
 		{ name: 'summary', title: __( 'Summary', 'vocalstack' ) },
+		{ name: 'details', title: __( 'Details', 'vocalstack' ) },
 		{ name: 'voices', title: __( 'Voices', 'vocalstack' ) },
 		{ name: 'share', title: __( 'Share', 'vocalstack' ) },
 		{ name: 'widget', title: __( 'Widget', 'vocalstack' ) },
@@ -482,6 +484,7 @@ export default function TranscriptionDetail( { id } ) {
 							) : (
 								<p className="vsa-muted">{ __( 'Nothing recorded yet.', 'vocalstack' ) }</p>
 							) ) }
+						{ tab.name === 'details' && <TranscriptionMetadata transcription={ t } onSaved={ setT } /> }
 						{ tab.name === 'settings' && <SettingsForm transcription={ t } onSaved={ setT } /> }
 					</div>
 				) }
