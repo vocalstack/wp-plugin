@@ -37,11 +37,11 @@ You decide who may use the Record and Upload buttons and how much they may spend
 
 Connect with one click: press Connect VocalStack, sign in, pick the VocalStack workspace this site should use, and the site gets its own API key. Settings shows the workspace the site is connected to, with its icon, and Change picks another one. Everything the site transcribes lands in that workspace and is billed there. You can paste an API key instead.
 
-Read more about this plugin on the VocalStack website: https://vocalstack.com/wordpress-transcription-and-translation-plugin/
+Read more about this plugin on the [VocalStack website](https://vocalstack.com/wordpress-transcription-plugin/).
 
 == External services ==
 
-This plugin relies on VocalStack (https://vocalstack.com), a speech-to-text service, and needs a VocalStack account and API key. The key stays on your server; visitors' browsers never receive it.
+This plugin relies on [VocalStack](https://vocalstack.com/), a speech-to-text service, and needs a VocalStack account and API key. The key stays on your server; visitors' browsers never receive it.
 
 What is sent, and when:
 
@@ -52,9 +52,9 @@ What is sent, and when:
 * Playlist, Summary, Transcript download and Clip widgets: your server asks VocalStack for the tag's transcriptions, a transcription's summary, its transcript as a file, or its transcript and an audio address; a clip's audio is loaded from VocalStack by the visitor's browser. Nothing about the visitor is sent.
 * Admin screens (Transcriptions, Broadcasts): your administrators' actions are sent to VocalStack through your server: listing, searching, creating, renaming, tagging, correcting, translating, summarising, sharing, exporting, archiving and deleting transcriptions and broadcasts, and rendering spoken translations.
 * Connecting or testing your key, opening the VocalStack page, and the Remaining and Usage cards: the key's name, its workspace (name and icon), plan, balance and what the account spent per day are read. The workspace's icon is an image your administrators' browsers load from VocalStack.
-* One-click Connect: when an administrator presses Connect VocalStack or Change, their browser opens VocalStack's dashboard (https://app.vocalstack.com) with your site's name and the address to come back to. After they approve, your server exchanges the code VocalStack sent back for an API key. Disconnect asks VocalStack to revoke that key.
+* One-click Connect: when an administrator presses Connect VocalStack or Change, their browser opens [VocalStack's dashboard](https://app.vocalstack.com/) with your site's name and the address to come back to. After they approve, your server exchanges the code VocalStack sent back for an API key. Disconnect asks VocalStack to revoke that key.
 
-Transcription is billed to your VocalStack account; the Widgets section of the VocalStack settings limits how much visitors can use. VocalStack Terms of Service: https://vocalstack.com/terms. Privacy Policy: https://vocalstack.com/privacy.
+Transcription is billed to your VocalStack account ([pricing](https://vocalstack.com/pricing/)); the Widgets section of the VocalStack settings limits how much visitors can use. VocalStack [Terms of Service](https://vocalstack.com/terms/) and [Privacy Policy](https://vocalstack.com/privacy/).
 
 == Source code and build ==
 
@@ -72,7 +72,7 @@ The PHP SDK in `vendor-prefixed/` is vocalstack/sdk (https://github.com/vocalsta
 == Installation ==
 
 1. Install and activate the plugin.
-2. Open VocalStack in the admin menu, go to Settings and press Connect VocalStack: sign in, pick a workspace and click Authenticate. On a site without https, paste an API key from https://app.vocalstack.com/developers/keys instead.
+2. Open VocalStack in the admin menu, go to Settings and press Connect VocalStack: sign in, pick a workspace and click Authenticate. On a site without https, paste an API key from [Developers → API keys](https://app.vocalstack.com/developers/keys) in VocalStack instead.
 3. Open an audio or video file in the Media Library and click Transcribe.
 
 == Frequently Asked Questions ==
