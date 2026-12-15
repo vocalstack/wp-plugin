@@ -61,6 +61,19 @@ export function isVideo( source ) {
 	);
 }
 
+/**
+ * Whether a transcription has a picture the Player shows ("Show the video"):
+ * VocalStack's stored video, a YouTube video, or the Media Library video this
+ * site transcribed. The same rule as PlayerRoutes::video().
+ *
+ * @param {Object}  t           The transcription (with its `job`).
+ * @param {boolean} [fromVideo] It was made from a Media Library video.
+ */
+export function hasPicture( t, fromVideo = false ) {
+	const job = t?.job;
+	return Boolean( job?.hasVideo || ( job?.source?.site === 'youtube' && job?.source?.embedId ) || fromVideo );
+}
+
 /** A live source's class: mic, rtmp, youtube or radio. */
 export function captureClass( source ) {
 	const url = source?.url;

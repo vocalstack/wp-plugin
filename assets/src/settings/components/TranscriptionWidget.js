@@ -18,8 +18,9 @@ const FIXED = [ 'source', 'id', 'tag' ];
  * @param {Object} props
  * @param {string} props.transcriptionId The transcription.
  * @param {number} [props.attachmentId]  Its Media Library file, when this site made it from one.
+ * @param {boolean} [props.video]        It has a picture the Player can show (offer "Show the video").
  */
-export default function TranscriptionWidget( { transcriptionId, attachmentId } ) {
+export default function TranscriptionWidget( { transcriptionId, attachmentId, video = false } ) {
 	// A Media Library file is played from this site; anything else from VocalStack.
 	const target = useMemo(
 		() => ( {
@@ -56,7 +57,7 @@ export default function TranscriptionWidget( { transcriptionId, attachmentId } )
 					__nextHasNoMarginBottom
 				/>
 				{ Object.entries( schemaFor( type ) )
-					.filter( ( [ name ] ) => ! FIXED.includes( name ) )
+					.filter( ( [ name ] ) => ! FIXED.includes( name ) && ( name !== 'video' || video ) )
 					.map( ( [ name, spec ] ) => (
 						<Field
 							key={ `${ type }:${ name }` }

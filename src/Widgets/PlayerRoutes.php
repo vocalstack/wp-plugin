@@ -210,12 +210,96 @@ final class PlayerRoutes {
 				Settings::api_url() . '/v1/transcriptions/' . rawurlencode( $id ) . '/audio'
 			),
 			'mediaToken'      => (string) $token['token'],
+			'video'           => self::video( $transcription, (string) $token['token'] ),
 			'sentences'       => RecordRoutes::sentences( $transcript ),
 			'labelled'        => 'off' !== ( $transcript['speakerLabels'] ?? 'off' ),
 		);
 		// The media token lasts at least until the end of the next UTC day; refresh well before.
 		set_transient( $cache, $data, 10 * MINUTE_IN_SECONDS );
 		return $data;
+	}
+
+	/**
+	 * The picture of a transcription that has one, for the player's "Show the
+	 * video", or null to play its audio:
+	 *
+	 * - `file`: VocalStack's stored copy of a video upload or video link
+	 *   (`job.hasVideo`, on plans that keep video), read with the media token;
+	 *   else the Media Library video this site transcribed it from.
+	 * - `youtube`: a link to a YouTube video, which VocalStack never stores
+	 *   (YouTube's own player shows it).
+	 *
+	 * `offset`: where the transcribed part starts in the video (a link
+	 * transcribed from a later point), since the transcript's times start at 0.
+	 *
+	 * @param array<string, mixed> $transcription The transcription.
+	 * @param string               $token         Its media token.
+	 * @return array{kind: string, url?: string, mime?: string, id?: string, offset: float}|null
+	 */
+	public static function video( array $transcription, string $token ): ?array {
+		$job    = is_array( $transcription['job'] ?? null ) ? $transcription['job'] : array();
+		$source = is_array( $job['source'] ?? null ) ? $job['source'] : array();
+		$offset = max( 0.0, (float) ( $job['crop']['startS'] ?? 0 ) );
+		$id     = (string) ( $transcription['id'] ?? '' );
+		if ( ! empty( $job['hasVideo'] ) && '' !== $token && '' !== $id ) {
+			return array(
+				'kind'   => 'file',
+				'url'    => add_query_arg(
+					array(
+						'kind'  => 'video',
+						'media' => rawurlencode( $token ),
+					),
+					Settings::api_url() . '/v1/transcriptions/' . rawurlencode( $id ) . '/audio'
+				),
+				'mime'   => (string) ( $source['mime'] ?? '' ),
+				'offset' => $offset,
+			);
+		}
+		$embed = (string) ( $source['embedId'] ?? '' );
+		if ( 'youtube' === ( $source['site'] ?? '' ) && preg_match( '/^[A-Za-z0-9_-]{11}$/', $embed ) ) {
+			return array(
+				'kind'   => 'youtube',
+				'id'     => $embed,
+				'offset' => $offset,
+			);
+		}
+		$attachment = '' !== $id ? self::attachment_video( $id ) : 0;
+		if ( $attachment ) {
+			return array(
+				'kind'   => 'file',
+				'url'    => (string) wp_get_attachment_url( $attachment ),
+				'mime'   => (string) get_post_mime_type( $attachment ),
+				'offset' => 0.0,
+			);
+		}
+		return null;
+	}
+
+	/**
+	 * The public Media Library video this site transcribed into a transcription, or 0.
+	 *
+	 * @param string $transcription_id Transcription id.
+	 */
+	private static function attachment_video( string $transcription_id ): int {
+		$ids = get_posts(
+			array(
+				'post_type'      => 'attachment',
+				'post_status'    => 'inherit',
+				'post_mime_type' => 'video',
+				'fields'         => 'ids',
+				'posts_per_page' => 1,
+				'meta_key'       => Media::TRANSCRIPTION_ID, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Only transcribed files carry it.
+				'meta_value'     => $transcription_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- As above.
+			)
+		);
+		$id  = (int) ( $ids[0] ?? 0 );
+		if ( ! $id ) {
+			return 0;
+		}
+		// A file attached to a post that isn't public isn't shown either. Judged
+		// as a visitor, whoever asks: this answer is cached for everyone.
+		$parent = (int) wp_get_post_parent_id( $id );
+		return is_post_publicly_viewable( $parent ? $parent : $id ) ? $id : 0;
 	}
 
 	/**

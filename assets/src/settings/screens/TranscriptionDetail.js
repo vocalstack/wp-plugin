@@ -9,7 +9,7 @@ import { arrowLeft } from '@wordpress/icons';
 import { languageOptions, SPEAKER_OPTIONS, useLanguages, useLinks } from '../lib/account';
 import { errorMessage, seg, vs } from '../lib/api';
 import { adminPostUrl, exportNonce } from '../lib/config';
-import { bytes, clock } from '../lib/format';
+import { bytes, clock, hasPicture, isVideo } from '../lib/format';
 import { navigate } from '../lib/router';
 import { isRecording, jobLength, RUNNING, sourceLineOf, statusOf, txRow } from '../lib/tx';
 import { TranscriptView } from '../components/Player';
@@ -533,7 +533,7 @@ export default function TranscriptionDetail( { id } ) {
 					{ tab.name === 'share' && <ShareLinks parent="transcriptions" id={ t.id } /> }
 						{ tab.name === 'widget' &&
 							( recorded ? (
-								<TranscriptionWidget transcriptionId={ t.id } attachmentId={ link?.attachmentId } />
+								<TranscriptionWidget transcriptionId={ t.id } attachmentId={ link?.attachmentId } video={ hasPicture( t, Boolean( link?.attachmentId ) && isVideo( t.job?.source ) ) } />
 							) : (
 								<p className="vsa-muted">{ __( 'Nothing recorded yet.', 'vocalstack' ) }</p>
 							) ) }

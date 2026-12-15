@@ -154,6 +154,7 @@ final class Widgets {
 				'timestamps' => (bool) $options['timestamps'],
 				'speakers'   => (bool) $options['speakers'],
 				'transcript' => (bool) $options['transcript'],
+				'video'      => (bool) $options['video'],
 			);
 			if ( 'media' === $options['source'] && empty( $args['media'] ) ) {
 				return '';
@@ -344,7 +345,8 @@ final class Widgets {
 			'media'      => array(
 				'id'   => $id,
 				'url'  => (string) wp_get_attachment_url( $id ),
-				'tag'  => str_starts_with( (string) get_post_mime_type( $id ), 'video/' ) ? 'video' : 'audio',
+				// "Show the video" off: an audio element plays the video file's sound.
+				'tag'  => $options['video'] && str_starts_with( (string) get_post_mime_type( $id ), 'video/' ) ? 'video' : 'audio',
 				'mime' => (string) get_post_mime_type( $id ),
 			),
 			'transcript' => $options['transcript'] ? array(

@@ -25,6 +25,10 @@
 			"type": "string",
 			"default": ""
 		},
+		"video": {
+			"type": "boolean",
+			"default": true
+		},
 		"transcript": {
 			"type": "boolean",
 			"default": true

@@ -22,7 +22,7 @@ const TRANSCRIPT_SCHEMA = {
 };
 
 export const TYPES = [
-	{ value: 'player', label: __( 'Audio player', 'vocalstack' ), help: __( 'Plays a Media Library file, a VocalStack transcription or a live broadcast, with its transcript.', 'vocalstack' ) },
+	{ value: 'player', label: __( 'Player', 'vocalstack' ), help: __( 'Plays a Media Library file, a VocalStack transcription or a live broadcast, with its transcript. A video shows as video.', 'vocalstack' ) },
 	{ value: 'record', label: __( 'Record button', 'vocalstack' ), help: __( 'Visitors record from their microphone or a browser tab, or start your stream, and see the transcript appear live. Billed to your VocalStack account.', 'vocalstack' ) },
 	{ value: 'upload', label: __( 'Upload button', 'vocalstack' ), help: __( 'Visitors upload audio or video; it is saved in your Media Library and transcribed. Billed to your VocalStack account.', 'vocalstack' ) },
 	{ value: 'transcript', label: __( 'Transcript', 'vocalstack' ), help: __( 'The transcript of a Media Library file, with click-to-seek.', 'vocalstack' ) },
@@ -37,6 +37,7 @@ const LABELS = {
 	source: __( 'Plays', 'vocalstack' ),
 	id: __( 'File, transcription or broadcast', 'vocalstack' ),
 	transcript: __( 'Show the transcript', 'vocalstack' ),
+	video: __( 'Show the video', 'vocalstack' ),
 	timestamps: __( 'Show timestamps', 'vocalstack' ),
 	speakers: __( 'Speakers', 'vocalstack' ),
 	title: __( 'Title', 'vocalstack' ),
@@ -395,7 +396,10 @@ export default function WidgetsScreen() {
 					</CardHeader>
 					<CardBody className="vsa-form">
 						<SelectControl label={ __( 'Type', 'vocalstack' ) } value={ type } options={ TYPES.map( ( { value, label } ) => ( { value, label } ) ) } onChange={ choose } help={ info?.help } __nextHasNoMarginBottom />
-						{ Object.entries( schema ).map( ( [ name, spec ] ) => (
+						{ Object.entries( schema )
+							// A broadcast is heard, not seen.
+							.filter( ( [ name ] ) => ! ( name === 'video' && values.source === 'broadcast' ) )
+							.map( ( [ name, spec ] ) => (
 							<Field
 								key={ `${ type }:${ name }` }
 								type={ type }

@@ -38,6 +38,12 @@ final class Widgets {
 					'default' => '',
 					'type'    => 'string',
 				),
+				// A video plays as video (a Media Library video, the stored video of a
+				// VocalStack transcription, or its YouTube video); off plays its sound only.
+				'video'      => array(
+					'default' => true,
+					'type'    => 'bool',
+				),
 				'transcript' => array(
 					'default' => true,
 					'type'    => 'bool',

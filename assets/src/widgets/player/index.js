@@ -17,6 +17,7 @@ import languages from './language';
 import { voiceFormat } from '../shared/voice-queue';
 import Background from '../shared/background';
 import { unplayable } from '../shared/playable';
+import { mountVideo } from './video';
 import './player.scss';
 
 boot( 'player', ( root, config ) => {
@@ -47,17 +48,27 @@ boot( 'player', ( root, config ) => {
 	}
 } );
 
-async function transcription( root, config, view, media ) {
+async function transcription( root, config, view, audio ) {
 	const line = part( root, 'status' );
-	unplayable( media, line );
+	unplayable( audio, line );
 	try {
 		const data = await api( config, 'widgets/player/source', { params: { ticket: config.ticket } } );
-		media.src = data.audioUrl;
-		media.preload = 'metadata';
-		media.hidden = false;
 		// Opened from a search hit: start at the line that was found.
 		const start = parseFloat( root.dataset.vocalstackStart ?? '' );
-		if ( Number.isFinite( start ) ) {
+		// "Show the video": the transcription's picture, where it has one this browser can show.
+		const shown = config.video !== false && data.video ? await mountVideo( audio, data.video, { start: Number.isFinite( start ) ? start : 0 } ) : null;
+		const media = shown?.media ?? audio;
+		if ( shown ) {
+			if ( shown.element.tagName === 'VIDEO' ) {
+				unplayable( shown.element, line );
+			}
+		} else {
+			media.src = data.audioUrl;
+			media.preload = 'metadata';
+			media.hidden = false;
+		}
+		// A YouTube video starts at the line itself (its player was told where).
+		if ( Number.isFinite( start ) && shown?.element.tagName !== 'DIV' ) {
 			media.addEventListener(
 				'loadedmetadata',
 				() => {

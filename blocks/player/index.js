@@ -39,6 +39,15 @@ function Edit( { attributes, setAttributes } ) {
 						<TextControl label={ __( 'Id', 'vocalstack' ) } value={ id } onChange={ ( value ) => setAttributes( { id: value.trim() } ) } help={ idHelp[ source ] } __nextHasNoMarginBottom />
 					) }
 					<TextControl label={ __( 'Heading', 'vocalstack' ) } value={ title } onChange={ ( value ) => setAttributes( { title: value } ) } __nextHasNoMarginBottom />
+					{ source !== 'broadcast' && (
+						<ToggleControl
+							label={ __( 'Show the video', 'vocalstack' ) }
+							checked={ attributes.video !== false }
+							onChange={ ( value ) => setAttributes( { video: value } ) }
+							help={ __( 'For a video: plays it as video (a YouTube link in YouTube’s player). Off plays its sound only.', 'vocalstack' ) }
+							__nextHasNoMarginBottom
+						/>
+					) }
 				</PanelBody>
 				<PanelBody title={ __( 'Transcript', 'vocalstack' ) }>
 					<ToggleControl label={ __( 'Show the transcript', 'vocalstack' ) } checked={ transcript } onChange={ ( value ) => setAttributes( { transcript: value } ) } __nextHasNoMarginBottom />
