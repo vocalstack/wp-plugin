@@ -373,12 +373,21 @@ async function broadcast( root, config, view, media ) {
 		// not stand for them (VoiceQueue drops a clip it already holds).
 		if ( lc ) {
 			lc.queue.live();
-			if ( voicedLang() ) {
+			const voiced = Boolean( voicedLang() );
+			if ( view ) {
+				// A click on a line asks for its voice live (not the finished recording's handler).
+				if ( voiced && media ) {
+					view.link( media );
+				}
+				view.onPick = voiced ? pickLive : null;
+			}
+			if ( voiced ) {
 				listener.send( { type: 'subscribe.update', background: bedWanted } );
 				if ( voiceWasOn ) {
 					lc.queue.resume();
 				}
 			}
+			showBedToggle();
 		}
 	};
 
