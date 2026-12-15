@@ -53,11 +53,20 @@ async function transcription( root, config, view, audio ) {
 	unplayable( audio, line );
 	try {
 		const data = await api( config, 'widgets/player/source', { params: { ticket: config.ticket } } );
+		// Search and Playlist replace their player when another result opens: one
+		// taken off the page meanwhile must not start playing where nobody sees it.
+		if ( ! root.isConnected ) {
+			return;
+		}
 		// Opened from a search hit: start at the line that was found.
 		const start = parseFloat( root.dataset.vocalstackStart ?? '' );
 		// "Show the video": the transcription's picture, where it has one this browser can show.
 		const shown = config.video !== false && data.video ? await mountVideo( audio, data.video, { start: Number.isFinite( start ) ? start : 0 } ) : null;
 		const media = shown?.media ?? audio;
+		if ( ! root.isConnected ) {
+			shown?.media?.pause?.();
+			return;
+		}
 		if ( shown ) {
 			if ( shown.element.tagName === 'VIDEO' ) {
 				unplayable( shown.element, line );
@@ -76,6 +85,9 @@ async function transcription( root, config, view, audio ) {
 			media.addEventListener(
 				'loadedmetadata',
 				() => {
+					if ( ! root.isConnected ) {
+						return;
+					}
 					media.currentTime = start;
 					media.play?.().catch( () => {} );
 				},

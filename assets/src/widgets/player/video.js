@@ -241,7 +241,8 @@ export async function mountVideo( audio, video, { start = 0 } = {} ) {
 			el.addEventListener( 'error', () => resolve( false ), { once: true } );
 			setTimeout( () => resolve( false ), LOAD_MS );
 		} );
-		if ( ! readable ) {
+		if ( ! readable || ! audio.isConnected ) {
+			// Unreadable, or the player left the page meanwhile: nothing of this video stays loading.
 			el.removeAttribute( 'src' );
 			el.load?.();
 			return null;
@@ -275,6 +276,10 @@ export async function mountVideo( audio, video, { start = 0 } = {} ) {
 				} );
 				setTimeout( () => reject( new Error( 'timeout' ) ), LOAD_MS + REFUSAL_MS );
 			} );
+			if ( ! audio.isConnected ) {
+				media.gone();
+				return null;
+			}
 			audio.hidden = true;
 			return { media, element: wrap };
 		} catch {

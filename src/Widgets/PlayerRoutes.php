@@ -153,6 +153,10 @@ final class PlayerRoutes {
 		if ( is_wp_error( $data ) ) {
 			return $data;
 		}
+		// "Show the video" off: the player isn't told where the video is.
+		if ( empty( $widget['video'] ) && array_key_exists( 'video', $widget ) ) {
+			$data['video'] = null;
+		}
 		$data['languages'] = Languages::offered( $widget );
 		$response          = new \WP_REST_Response( $data );
 		// Pages may be cached; this answer carries a token that expires.

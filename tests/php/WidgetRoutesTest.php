@@ -328,7 +328,43 @@ final class WidgetRoutesTest extends \WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'vs_key', wp_json_encode( $data ) );
 	}
 
-	public function test_a_player_saved_with_a_recording_id_says_it_is_not_available(): void {
+	public function test_show_the_video_off_keeps_the_video_from_the_player(): void {
+		$this->http
+			->on(
+				'GET',
+				'/v1/transcriptions/tr_v',
+				200,
+				array(
+					'id'  => 'tr_v',
+					'job' => array(
+						'source' => array(
+							'site'    => 'youtube',
+							'embedId' => '1D8URFzXlmk',
+						),
+					),
+				)
+			)
+			->on( 'GET', '/v1/transcriptions/tr_v/media-token', 200, array( 'token' => 'mt' ) )
+			->on( 'GET', '/v1/transcriptions/tr_v/transcript', 200, array( 'sentences' => array() ) );
+		$ticket = fn( $video ) => Widgets::ticket(
+			'player',
+			Widgets::options(
+				'player',
+				array(
+					'source' => 'transcription',
+					'id'     => 'tr_v',
+					'video'  => $video,
+				)
+			)
+		);
+
+		$on = $this->call( 'GET', 'widgets/player/source', array( 'ticket' => $ticket( '1' ) ) )->get_data();
+		$this->assertSame( 'youtube', $on['video']['kind'] );
+		$off = $this->call( 'GET', 'widgets/player/source', array( 'ticket' => $ticket( '0' ) ) )->get_data();
+		$this->assertNull( $off['video'] );
+	}
+
+		public function test_a_player_saved_with_a_recording_id_says_it_is_not_available(): void {
 		$ticket = Widgets::ticket(
 			'player',
 			Widgets::options(
