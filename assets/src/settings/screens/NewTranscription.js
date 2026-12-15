@@ -3,24 +3,19 @@
  * or a live stream VocalStack pulls.
  */
 import apiFetch from '@wordpress/api-fetch';
-import { Button, FormFileUpload, Modal, Notice, RadioControl, SelectControl, TextControl, ToggleControl } from '@wordpress/components';
+import { Button, CheckboxControl, FormFileUpload, Modal, Notice, RadioControl, SelectControl, TextControl, ToggleControl } from '@wordpress/components';
 import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { languageOptions, loadLinks, SPEAKER_OPTIONS, useLanguages } from '../lib/account';
 import { errorMessage, seg, vs, wp } from '../lib/api';
 import config, { maxUploadSize } from '../lib/config';
 import { navigate } from '../lib/router';
-import { bytes } from '../lib/format';
+import { bareUrl, bytes } from '../lib/format';
 import { ErrorNotice } from '../components/ui';
 import LiveRecorder from '../components/LiveRecorder';
+import ListeningLanguages from '../components/ListeningLanguages';
+import { canTranslate, newSettings, siteTranslate, useLastLanguage } from '../lib/defaults';
 import { canCaptureTab, requestStream } from '../../widgets/shared/capture';
-
-function settingsOf( language, speakers, summary = false ) {
-	const settings = { speakerLabels: speakers };
-	if ( language ) settings.spokenLanguage = language;
-	if ( summary ) Object.assign( settings, { summary: true, title: true, summaryTranslations: true } );
-	return settings;
-}
 
 /** `1:30`, `90` or `1:02:03` as seconds; null when empty or not a time. */
 export function seconds( text ) {
@@ -34,6 +29,10 @@ export default function NewTranscription( { onClose, onCreated } ) {
 	const [ kind, setKind ] = useState( 'upload' );
 	const [ name, setName ] = useState( '' );
 	const [ language, setLanguage ] = useState( '' );
+	const pickLanguage = useLastLanguage( language, setLanguage );
+	const [ translate, setTranslate ] = useState( siteTranslate );
+	// A list's recordings (a podcast feed, a playlist), as many as were loaded, and which are ticked.
+	const [ picked, setPicked ] = useState( () => new Set() );
 	const [ speakers, setSpeakers ] = useState( 'auto' );
 	const [ file, setFile ] = useState( null );
 	const [ url, setUrl ] = useState( '' );
@@ -58,7 +57,7 @@ export default function NewTranscription( { onClose, onCreated } ) {
 			body.append( 'file', file, file.name );
 			if ( name ) body.append( 'title', name );
 			const attachment = await apiFetch( { path: '/wp/v2/media', method: 'POST', body } );
-			await wp( `media/${ attachment.id }/transcribe`, { method: 'POST', data: { language, speakers } } );
+			await wp( `media/${ attachment.id }/transcribe`, { method: 'POST', data: { language, speakers, translate } } );
 			const links = await loadLinks( true );
 			const tid = Object.keys( links ).find( ( id ) => links[ id ].attachmentId === attachment.id );
 			onCreated( tid );
@@ -75,6 +74,8 @@ export default function NewTranscription( { onClose, onCreated } ) {
 		try {
 			const r = await vs( 'transcriptions/probe', { query: { url: url.trim() } } );
 			setProbe( r );
+			// The first batch of a list is ticked; later batches are added unticked.
+			setPicked( new Set( ( r?.media ?? [] ).filter( ( m ) => m.kind !== 'live' ).map( ( m ) => m.url ) ) );
 			if ( r?.kind === 'live' ) {
 				setKind( 'live' );
 				setLiveSource( 'stream' );
@@ -82,6 +83,21 @@ export default function NewTranscription( { onClose, onCreated } ) {
 		} catch ( e ) {
 			// A link the probe can't read may still transcribe; let the create call decide.
 			setProbe( { kind: 'unknown', error: errorMessage( e ) } );
+		} finally {
+			setBusy( '' );
+		}
+	};
+
+	/** The next recordings of a list VocalStack reads 10 at a time. */
+	const loadMore = async () => {
+		setBusy( 'more' );
+		setError( '' );
+		try {
+			const r = await vs( 'transcriptions/probe', { query: { url: url.trim(), cursor: probe.nextCursor } } );
+			const known = new Set( ( probe.media ?? [] ).map( ( m ) => m.url ) );
+			setProbe( { ...probe, media: [ ...( probe.media ?? [] ), ...( r?.media ?? [] ).filter( ( m ) => ! known.has( m.url ) ) ], nextCursor: r?.nextCursor ?? null } );
+		} catch ( e ) {
+			setError( errorMessage( e ) );
 		} finally {
 			setBusy( '' );
 		}
@@ -107,13 +123,18 @@ export default function NewTranscription( { onClose, onCreated } ) {
 				}
 			}
 			const part = { ...( startS !== null ? { startS } : {} ), ...( endS !== null ? { endS } : {} ) };
-			const urls = probe?.media?.length ? probe.media.map( ( m ) => m.url ?? m ) : [ url.trim() ];
+			const urls = probe?.media?.length ? probe.media.filter( ( m ) => picked.has( m.url ) ).map( ( m ) => m.url ) : [ url.trim() ];
+			if ( ! urls.length ) {
+				setError( __( 'Tick the recordings to transcribe.', 'vocalstack' ) );
+				setBusy( '' );
+				return;
+			}
 			let first = null;
 			for ( const u of urls ) {
 				const t = await vs( 'transcriptions', {
 					method: 'POST',
 					idempotent: true,
-					data: { url: u, ...( name ? { name } : {} ), ...part, settings: settingsOf( language, speakers, summary ) },
+					data: { url: u, ...( name && urls.length === 1 ? { name } : {} ), ...part, settings: newSettings( { language, speakers, summary, translate } ) },
 				} );
 				first ??= t.id;
 			}
@@ -150,7 +171,7 @@ export default function NewTranscription( { onClose, onCreated } ) {
 				data: {
 					name: name || __( 'Live transcription', 'vocalstack' ),
 					source: fromBrowser ? { kind: 'mic' } : { kind: 'stream', url: url.trim() },
-					settings: settingsOf( language, speakers, summary ),
+					settings: newSettings( { language, speakers, summary, translate, live: fromBrowser } ),
 				},
 			} );
 			const grant = await vs( `transcriptions/${ seg( t.id ) }/start`, { method: 'POST', idempotent: true, data: {} } );
@@ -179,9 +200,23 @@ export default function NewTranscription( { onClose, onCreated } ) {
 		<>
 			<TextControl label={ __( 'Name', 'vocalstack' ) } value={ name } onChange={ setName } maxLength={ 80 } help={ __( 'Optional. VocalStack names it from the file or link otherwise.', 'vocalstack' ) } __nextHasNoMarginBottom />
 			<div className="vsa-grid-2">
-				<SelectControl label={ __( 'Spoken language', 'vocalstack' ) } value={ language } options={ languageOptions( languages ) } onChange={ setLanguage } __nextHasNoMarginBottom />
+				<SelectControl label={ __( 'Spoken language', 'vocalstack' ) } value={ language } options={ languageOptions( languages ) } onChange={ pickLanguage } __nextHasNoMarginBottom />
 				<SelectControl label={ __( 'Speaker labels', 'vocalstack' ) } value={ speakers } options={ SPEAKER_OPTIONS } onChange={ setSpeakers } __nextHasNoMarginBottom />
 			</div>
+			{ canTranslate() && (
+			<fieldset className="vsa-fieldset">
+				<legend>{ __( 'Translate into', 'vocalstack' ) }</legend>
+				<ListeningLanguages
+					value={ translate }
+					onChange={ setTranslate }
+					languages={ languages }
+					max={ 10 }
+					voices={ false }
+					label={ __( 'Translate into', 'vocalstack' ) }
+					empty={ __( 'None: translations are made when someone asks for them.', 'vocalstack' ) }
+				/>
+			</fieldset>
+			) }
 		</>
 	);
 
@@ -243,10 +278,45 @@ export default function NewTranscription( { onClose, onCreated } ) {
 							{ __( 'Check link', 'vocalstack' ) }
 						</Button>
 					</div>
-					{ probe?.media?.length > 1 && (
-						<Notice status="info" isDismissible={ false }>
-							{ /* translators: %d: number of files */ sprintf( __( 'This link has %d media files; each becomes its own transcription.', 'vocalstack' ), probe.media.length ) }
-						</Notice>
+					{ ( probe?.media?.length > 1 || probe?.nextCursor ) && (
+						<div className="vsa-episodes">
+							<p className="vsa-muted">
+								{ /* translators: %d: number of recordings ticked */ sprintf( __( 'This link lists several recordings. Each one ticked becomes its own transcription, billed on its own (%d ticked).', 'vocalstack' ), picked.size ) }
+							</p>
+							<div className="vsa-episodes__actions">
+								<Button variant="link" onClick={ () => setPicked( new Set( probe.media.filter( ( m ) => m.kind !== 'live' ).map( ( m ) => m.url ) ) ) }>
+									{ __( 'Tick all', 'vocalstack' ) }
+								</Button>
+								<Button variant="link" onClick={ () => setPicked( new Set() ) }>
+									{ __( 'Untick all', 'vocalstack' ) }
+								</Button>
+							</div>
+							<ul className="vsa-episodes__list">
+								{ probe.media.map( ( m ) => (
+									<li key={ m.url }>
+										<CheckboxControl
+											label={ m.title || bareUrl( m.url ) }
+											checked={ picked.has( m.url ) }
+											disabled={ m.kind === 'live' }
+											onChange={ ( on ) =>
+												setPicked( ( was ) => {
+													const next = new Set( was );
+													if ( on ) next.add( m.url );
+													else next.delete( m.url );
+													return next;
+												} )
+											}
+											__nextHasNoMarginBottom
+										/>
+									</li>
+								) ) }
+							</ul>
+							{ probe.nextCursor && (
+								<Button variant="secondary" onClick={ loadMore } isBusy={ busy === 'more' } disabled={ Boolean( busy ) }>
+									{ __( 'Load more', 'vocalstack' ) }
+								</Button>
+							) }
+						</div>
 					) }
 					{ probe?.error && <Notice status="warning" isDismissible={ false }>{ probe.error }</Notice> }
 					{ existing && (

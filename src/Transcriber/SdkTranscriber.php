@@ -54,7 +54,7 @@ final class SdkTranscriber implements Transcriber {
 		try {
 			return $call();
 		} catch ( VocalStackException $e ) {
-			throw new TranscriberError( $e->getMessage(), $e->errorCode(), (int) $e->status() ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Sent as JSON, shown as text.
+			throw new TranscriberError( $e->getMessage(), $e->errorCode(), (int) $e->status(), is_array( $e->details ) ? $e->details : array() ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Sent as JSON, shown as text.
 		} catch ( ConnectionException $e ) {
 			/* translators: %s: the network error. */
 			throw new TranscriberError( sprintf( __( 'Could not reach VocalStack: %s', 'vocalstack' ), $e->getMessage() ), 'connection_failed', 0 ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Sent as JSON, shown as text.

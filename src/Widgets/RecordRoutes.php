@@ -12,6 +12,7 @@ use VocalStack\VocalStackException;
 use VocalStack\WP\Lock;
 use VocalStack\WP\Plugin;
 use VocalStack\WP\Rest\Routes;
+use VocalStack\WP\Settings;
 use VocalStack\WP\Text;
 
 defined( 'ABSPATH' ) || exit;
@@ -133,10 +134,15 @@ final class RecordRoutes {
 		}
 
 		$settings = Widgets::transcription_settings( $widget ) + array(
-			'maxDurationS' => $max,
-			'voice'        => false,
+			'maxDurationS'   => $max,
+			// No spoken translations for a widget's recording (VocalStack's `voice` became `translationTts`).
+			'translationTts' => false,
 		);
-		$fields   = array(
+		// A browser's microphone or tab can be left running; a pulled stream may hold music or a break.
+		if ( ! str_starts_with( $source, 'stream:' ) ) {
+			$settings += Settings::live();
+		}
+		$fields = array(
 			'name'     => self::name( $widget ),
 			'settings' => $settings,
 		);
@@ -171,6 +177,7 @@ final class RecordRoutes {
 			'transcriptionId' => $transcription,
 			'streamUrl'       => $grant['streamUrl'] ?? null,
 			'maxSeconds'      => $max,
+			'maxSilenceS'     => (int) ( $settings['maxSilenceS'] ?? 0 ),
 		);
 	}
 

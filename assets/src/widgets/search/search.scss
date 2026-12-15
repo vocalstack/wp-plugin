@@ -72,3 +72,10 @@
 	padding: 0;
 	border: 0;
 }
+
+:where(.vocalstack-search__match) {
+	background: color-mix(in srgb, var(--vocalstack-accent) 18%, transparent);
+	color: inherit;
+	border-radius: 2px;
+	padding: 0 0.1em;
+}

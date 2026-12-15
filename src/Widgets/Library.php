@@ -300,7 +300,9 @@ final class Library {
 				return self::slow_down();
 			}
 			try {
-				$hits = self::hits( (array) ( $vs->search->query( $q, limit: $limit, tag: $tag )['hits'] ?? array() ) );
+				$words  = $vs->search->query( $q, limit: $limit, tag: $tag );
+				$hits   = self::hits( (array) ( $words['hits'] ?? array() ) );
+				$absent = array_values( array_filter( array_map( fn( $w ) => is_string( $w ) ? trim( $w ) : '', (array) ( $words['absentWords'] ?? array() ) ) ) );
 				if ( $meaning && count( $hits ) < $limit && self::vector_budget() ) {
 					// By meaning as well: lines that say it in other words, after the ones that say it in these.
 					try {
@@ -313,7 +315,11 @@ final class Library {
 			} catch ( VocalStackException | ConnectionException $e ) {
 				return self::unavailable( __( 'The search is not available right now. Try again later.', 'vocalstack' ) );
 			}
-			$data = array( 'hits' => $hits );
+			// `absentWords`: the words of the search no line holds, so the widget can say so.
+			$data = array(
+				'hits'        => $hits,
+				'absentWords' => $absent,
+			);
 			set_transient( $cache, $data, 10 * MINUTE_IN_SECONDS );
 		}
 		return new \WP_REST_Response( $data );
@@ -347,7 +353,8 @@ final class Library {
 		$out = array();
 		foreach ( $hits as $h ) {
 			$id   = (string) ( $h['transcriptionId'] ?? '' );
-			$text = trim( (string) ( $h['text'] ?? $h['passage']['text'] ?? '' ) );
+			$raw  = (string) ( $h['text'] ?? $h['passage']['text'] ?? '' );
+			$text = trim( $raw );
 			if ( '' === $id || '' === $text ) {
 				continue;
 			}
@@ -357,7 +364,36 @@ final class Library {
 				'start'         => round( (float) ( $h['mediaStart'] ?? $h['passage']['mediaStart'] ?? 0 ), 2 ),
 				'text'          => $text,
 				'sentence'      => (int) ( $h['sentenceId'] ?? -1 ),
+				'matches'       => self::matches( (array) ( $h['matches'] ?? array() ), $raw, $text ),
 			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Where the search's words are in a hit's text: VocalStack's `[start, end)`
+	 * pairs in UTF-16 code units, moved for the whitespace trimmed off the text's
+	 * start and kept inside it.
+	 *
+	 * @param array<int, mixed> $matches The hit's `matches`.
+	 * @param string            $raw     The text as VocalStack sent it.
+	 * @param string            $text    The text as the widget shows it (trimmed).
+	 * @return list<array{0: int, 1: int}>
+	 */
+	public static function matches( array $matches, string $raw, string $text ): array {
+		$units = static fn( string $s ): int => intdiv( strlen( (string) mb_convert_encoding( $s, 'UTF-16LE', 'UTF-8' ) ), 2 );
+		$lead  = $units( substr( $raw, 0, strlen( $raw ) - strlen( ltrim( $raw ) ) ) );
+		$len   = $units( $text );
+		$out   = array();
+		foreach ( $matches as $m ) {
+			if ( ! is_array( $m ) || ! isset( $m[0], $m[1] ) || ! is_numeric( $m[0] ) || ! is_numeric( $m[1] ) ) {
+				continue;
+			}
+			$start = max( 0, (int) $m[0] - $lead );
+			$end   = min( $len, (int) $m[1] - $lead );
+			if ( $end > $start ) {
+				$out[] = array( $start, $end );
+			}
 		}
 		return $out;
 	}
@@ -490,7 +526,21 @@ final class Library {
 			}
 			try {
 				$body = $vs->transcriptions->export( $tid, $format );
-			} catch ( VocalStackException | ConnectionException $e ) {
+			} catch ( VocalStackException $e ) {
+				if ( 'translation_pending' === $e->errorCode() ) {
+					// VocalStack is still translating (it goes on by itself): say when to come back, never wait here.
+					$after = (int) ceil( (float) ( $e->retryAfter() ?? ( is_array( $e->details ) && is_numeric( $e->details['retryAfterS'] ?? null ) ? $e->details['retryAfterS'] : 30 ) ) );
+					return new \WP_Error(
+						'vocalstack_translation_pending',
+						__( 'The translation is being made. Try again in a moment.', 'vocalstack' ),
+						array(
+							'status'      => 503,
+							'retryAfterS' => max( 1, min( 300, $after ) ),
+						)
+					);
+				}
+				return self::unavailable( __( 'This download is not available right now. Try again later.', 'vocalstack' ) );
+			} catch ( ConnectionException $e ) {
 				return self::unavailable( __( 'This download is not available right now. Try again later.', 'vocalstack' ) );
 			}
 			if ( strlen( $body ) <= self::CACHE_BYTES ) {
@@ -536,16 +586,18 @@ final class Library {
 	/**
 	 * A transcription's title and summary once VocalStack has written them, else null.
 	 * While there is none it is asked for again every two minutes at most; a ready one is kept half a day.
+	 * Key points (VocalStack writes 3 to 7 for a recording over five minutes) come with it.
 	 *
 	 * @param string $transcription_id The transcription.
-	 * @return array{title: string, paragraphs: list<string>}|null
+	 * @return array{title: string, paragraphs: list<string>, keyPoints: list<string>}|null
 	 */
 	public static function summary( string $transcription_id ): ?array {
 		$vs = Plugin::sdk();
 		if ( ! $vs || '' === $transcription_id ) {
 			return null;
 		}
-		$cache = 'vocalstack_summary_' . md5( self::generation() . '|' . $transcription_id );
+		// `summary2`: entries cached before key points were kept lack them.
+		$cache = 'vocalstack_summary2_' . md5( self::generation() . '|' . $transcription_id );
 		$hit   = get_transient( $cache );
 		if ( ! is_array( $hit ) ) {
 			try {
@@ -557,10 +609,11 @@ final class Library {
 			$hit   = $ready ? array(
 				'title'      => trim( (string) ( $answer['title'] ?? '' ) ),
 				'paragraphs' => array_values( array_filter( array_map( 'trim', (array) preg_split( '/\n{2,}/', (string) $answer['summary'] ) ) ) ),
+				'keyPoints'  => array_values( array_filter( array_map( fn( $p ) => is_string( $p ) ? trim( $p ) : '', (array) ( $answer['keyPoints'] ?? array() ) ) ) ),
 			) : array( 'pending' => true );
 			set_transient( $cache, $hit, $ready ? 12 * HOUR_IN_SECONDS : 2 * MINUTE_IN_SECONDS );
 		}
-		return isset( $hit['paragraphs'] ) ? $hit : null;
+		return isset( $hit['paragraphs'] ) ? $hit + array( 'keyPoints' => array() ) : null;
 	}
 
 	/**

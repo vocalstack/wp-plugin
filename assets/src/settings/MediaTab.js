@@ -3,11 +3,13 @@
  * transcribe or stop from the list, filter by state, search, page through.
  */
 import apiFetch from '@wordpress/api-fetch';
-import { Button, Card, CardBody, Notice, SearchControl, Spinner } from '@wordpress/components';
+import { Button, Card, CardBody, SearchControl, Spinner } from '@wordpress/components';
 import { pause, play } from '@wordpress/icons';
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { addQueryArgs } from '@wordpress/url';
+import { errorMessage } from './lib/api';
+import { ErrorNotice } from './components/ui';
 
 const PENDING = [ 'queued', 'fetching', 'cropping', 'transcribing' ];
 const PER_PAGE = 20;
@@ -113,7 +115,7 @@ export default function MediaTab() {
 			await el.play();
 			setPlaying( row.id );
 		} catch ( e ) {
-			setError( `${ row.title }: ${ e.message }` );
+			setError( errorMessage( e ) ? `${ row.title }: ${ errorMessage( e ) }` : row.title );
 		}
 	};
 
@@ -177,7 +179,7 @@ export default function MediaTab() {
 			const u = await apiFetch( { path: `/vocalstack/v1/media/${ row.id }/${ action }`, method: 'POST' } );
 			setRows( ( current ) => current.map( ( r ) => ( r.id === row.id ? { ...r, state: u.state, progress: u.progress, error: u.error } : r ) ) );
 		} catch ( e ) {
-			setError( `${ row.title }: ${ e.message }` );
+			setError( errorMessage( e ) ? `${ row.title }: ${ errorMessage( e ) }` : row.title );
 		} finally {
 			setBusy( ( b ) => ( { ...b, [ row.id ]: false } ) );
 		}
@@ -218,7 +220,7 @@ export default function MediaTab() {
 					<SearchControl value={ search } onChange={ onSearch } label={ __( 'Search media', 'vocalstack' ) } __nextHasNoMarginBottom />
 				</div>
 
-				{ error && <Notice status="error" onRemove={ () => setError( '' ) }>{ error }</Notice> }
+				<ErrorNotice error={ error } onRemove={ () => setError( '' ) } />
 
 				{ rows === null ? (
 					<Spinner />

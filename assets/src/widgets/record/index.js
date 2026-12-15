@@ -15,6 +15,7 @@ import { api, boot, clock, part, sleep, status } from '../shared/dom';
 import TranscriptView from '../shared/transcript';
 import { canCaptureTab, capture, microphones, requestStream } from '../shared/capture';
 import Publisher from '../shared/publisher';
+import { endedMessage, liveNotice } from '../shared/live-limits';
 import './record.scss';
 
 const RETRIES = 7;
@@ -50,8 +51,13 @@ class Recorder {
 		this.publisher = null;
 		this.started = 0;
 		this.maxSeconds = 0;
+		this.maxSilenceS = 0;
 		this.stopping = false;
 		this.capturer = null;
+		// The warning on the status line (its key), and what the line said before it.
+		this.warned = '';
+		this.normal = '';
+		this.ended = '';
 	}
 
 	init() {
@@ -103,7 +109,21 @@ class Recorder {
 		this.meter.hidden = ! running || this.kind === 'stream';
 		this.timer.hidden = ! running && state !== 'stopping';
 		if ( message !== undefined ) {
-			status( this.line, message, state === 'error' );
+			this.say( message, state === 'error' );
+		}
+	}
+
+	/**
+	 * The status line's own message (a warning shown meanwhile stays until it clears).
+	 *
+	 * @param {string}  message Text.
+	 * @param {boolean} error   Whether it is an error.
+	 */
+	say( message, error = false ) {
+		this.normal = message;
+		if ( ! this.warned || error ) {
+			this.warned = '';
+			status( this.line, message, error );
 		}
 	}
 
@@ -167,6 +187,7 @@ class Recorder {
 		}
 		this.session = opened.session;
 		this.maxSeconds = opened.maxSeconds;
+		this.maxSilenceS = Number( opened.maxSilenceS ) || 0;
 		this.started = performance.now();
 		this.tick = setInterval( () => this.countdown(), 500 );
 
@@ -183,7 +204,7 @@ class Recorder {
 				level: ( level ) => this.meter.style.setProperty( '--vocalstack-level', String( Math.min( 1, level * 1.6 ) ) ),
 				ended: () => {
 					if ( ! this.stopping ) {
-						status( this.line, __( 'Sharing stopped.', 'vocalstack' ) );
+						this.say( __( 'Sharing stopped.', 'vocalstack' ) );
 						this.stop();
 					}
 				},
@@ -219,7 +240,7 @@ class Recorder {
 		return new Publisher( {
 			loading: () => {
 				if ( this.state === 'warming' ) {
-					status( this.line, __( 'Getting ready… you can start speaking.', 'vocalstack' ) );
+					this.say( __( 'Getting ready… you can start speaking.', 'vocalstack' ) );
 				}
 			},
 			ready: () => {
@@ -230,8 +251,9 @@ class Recorder {
 			sentence: ( sentence ) => this.view.upsert( sentence ),
 			draft: ( text ) => this.view.setDraft( text ),
 			done: ( reason ) => {
-				if ( reason === 'max_duration' && ! this.stopping ) {
-					status( this.line, __( 'The time limit was reached.', 'vocalstack' ) );
+				const why = endedMessage( reason, this.maxSilenceS );
+				if ( why && ! this.stopping ) {
+					this.ended = why;
 					this.stop();
 				}
 			},
@@ -270,9 +292,27 @@ class Recorder {
 		const elapsed = ( performance.now() - this.started ) / 1000;
 		this.timer.textContent = this.maxSeconds ? `${ clock( elapsed ) } / ${ clock( this.maxSeconds ) }` : clock( elapsed );
 		if ( this.maxSeconds && elapsed >= this.maxSeconds + 2 && ! this.stopping ) {
-			status( this.line, __( 'The time limit was reached.', 'vocalstack' ) );
+			this.ended = endedMessage( 'max_duration' );
 			this.stop();
+			return;
 		}
+		if ( this.stopping || ! [ 'recording', 'warming' ].includes( this.state ) ) {
+			return;
+		}
+		// A stream's silence is VocalStack's to judge: this page hears none of it.
+		const notice = liveNotice( {
+			elapsed,
+			maxSeconds: this.maxSeconds,
+			silent: this.kind === 'stream' ? 0 : this.publisher?.silentSeconds() ?? 0,
+			maxSilenceS: this.kind === 'stream' ? 0 : this.maxSilenceS,
+		} );
+		// Rewritten only when the kind or the minute changes, so a screen reader isn't read the clock every second.
+		const key = notice ? `${ notice.kind }:${ Math.ceil( notice.endsInS / 60 ) }:${ notice.endsInS <= 60 ? Math.ceil( notice.endsInS / 15 ) : '' }` : '';
+		if ( key === this.warned ) {
+			return;
+		}
+		this.warned = key;
+		status( this.line, notice ? notice.text : this.normal );
 	}
 
 	async stop() {
@@ -280,6 +320,7 @@ class Recorder {
 			return;
 		}
 		this.stopping = true;
+		this.warned = '';
 		this.set( 'stopping', __( 'Finishing the transcript…', 'vocalstack' ) );
 		this.capturer?.stop();
 		this.capturer = null;
@@ -292,12 +333,10 @@ class Recorder {
 		} catch {}
 		await this.final();
 		this.view.setDraft( '' );
-		this.set(
-			'done',
-			this.view.size
-				? __( 'Done. Here is the transcript.', 'vocalstack' )
-				: __( 'Done. Nothing was heard.', 'vocalstack' )
-		);
+		this.warned = '';
+		const done = this.view.size ? __( 'Done. Here is the transcript.', 'vocalstack' ) : __( 'Done. Nothing was heard.', 'vocalstack' );
+		this.set( 'done', this.ended ? `${ this.ended } ${ done }` : done );
+		this.ended = '';
 	}
 
 	/** Read the finished transcript (it settles a few seconds after the end). */
@@ -331,11 +370,12 @@ class Recorder {
 				this.view.set( data.sentences || [] );
 				if ( [ 'ended', 'finalized' ].includes( data.state ) ) {
 					clearInterval( this.tick );
-					this.set( 'done', __( 'The recording has ended.', 'vocalstack' ) );
+					this.warned = '';
+					this.set( 'done', endedMessage( data.endReason, this.maxSilenceS ) || __( 'The recording has ended.', 'vocalstack' ) );
 					return;
 				}
 				if ( data.ingest && labels[ data.ingest ] && ! this.stopping ) {
-					status( this.line, labels[ data.ingest ], data.ingest === 'failed' );
+					this.say( labels[ data.ingest ], data.ingest === 'failed' );
 				}
 			} catch {}
 			await sleep( 2000 );
@@ -344,6 +384,7 @@ class Recorder {
 
 	fail( message ) {
 		this.stopping = true;
+		this.warned = '';
 		this.capturer?.stop();
 		this.capturer = null;
 		this.publisher?.close();

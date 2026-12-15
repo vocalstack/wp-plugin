@@ -88,7 +88,12 @@ final class Jobs {
 		} catch ( TranscriberError $e ) {
 			Lock::release( $lock );
 			self::fail( $id, $e->getMessage(), $e->error_code );
-			return new \WP_Error( 'vocalstack_' . $e->error_code, $e->getMessage(), array( 'status' => $e->http_status >= 400 && $e->http_status < 500 ? 400 : 502 ) );
+			$data = array( 'status' => $e->http_status >= 400 && $e->http_status < 500 ? 400 : 502 );
+			$more = TranscriberError::visible( $e->details );
+			if ( $more ) {
+				$data['details'] = $more;
+			}
+			return new \WP_Error( 'vocalstack_' . $e->error_code, $e->getMessage(), $data );
 		}
 
 		update_post_meta(

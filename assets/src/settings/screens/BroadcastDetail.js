@@ -224,6 +224,10 @@ function Settings( { broadcast, onSaved } ) {
 		code: broadcast.code ?? '',
 		language: broadcast.settings?.spokenLanguage ?? '',
 		speakers: broadcast.settings?.speakerLabels ?? 'auto',
+		timing: broadcast.settings?.translationTiming ?? 'phrase',
+		background: broadcast.settings?.backgroundSound ?? 'keep',
+		translate: broadcast.settings?.translate ?? [],
+		translateWas: broadcast.settings?.translate ?? [],
 		access: broadcast.access ?? 'public',
 		password: '',
 	} );

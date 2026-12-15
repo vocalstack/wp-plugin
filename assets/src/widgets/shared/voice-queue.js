@@ -11,10 +11,20 @@
  *
  * Long lines may be spoken in pieces (`clips.parts`); `clips.rev` changes when
  * a line is corrected, so a cached clip of the old words isn't replayed.
+ *
+ * Live, a long line arrives in pieces while it is still being said
+ * (`transcript.voice` `part`, `parts`, `more`): pieces play in `part` order,
+ * and while the last piece received had `more` the queue waits for the next
+ * one instead of moving on to a newer line, until a piece without `more` or a
+ * `transcript.voiceStatus` `done` closes the line. A line already heard may
+ * later get one further part (words a correction joined to it): only that
+ * part plays, once, next. No piece is ever played twice.
  */
 
 const AHEAD = 2;
 const SKIP_AFTER_MS = 1200;
+/** Live: the longest wait for the rest of a line spoken in pieces before reading on. */
+export const HOLD_MS = 6000;
 
 /** The container this browser plays Opus in: CAF on Safari/iOS, Ogg elsewhere. */
 export function voiceFormat() {
@@ -40,6 +50,9 @@ export default class VoiceQueue {
 		this.finite = true;
 		this.playingNow = false;
 		this.starved = false; // Live: played everything so far, waiting for the next clip.
+		this.open = new Set(); // Live: lines whose last piece received had `more`.
+		this.holding = null; // Live: the line whose next piece is awaited before moving on.
+		this.holdTimer = 0;
 		this.warm = new Map();
 		this.el.addEventListener( 'ended', () => this.next() );
 		this.el.addEventListener( 'playing', () => this.on.state?.( 'playing' ) );
@@ -80,7 +93,7 @@ export default class VoiceQueue {
 				if ( media ) {
 					q.set( 'media', media );
 				}
-				return { id: s.id, src: `${ api }/v1/transcriptions/${ encodeURIComponent( transcriptionId ) }/voice/${ s.id }?${ q }` };
+				return { id: s.id, part, src: `${ api }/v1/transcriptions/${ encodeURIComponent( transcriptionId ) }/voice/${ s.id }?${ q }` };
 			} );
 		} );
 	}
@@ -90,18 +103,80 @@ export default class VoiceQueue {
 		this.stop();
 		this.finite = false;
 		this.items = [];
+		this.open.clear();
 	}
 
 	/**
 	 * A clip from the socket (`transcript.voice`).
 	 *
-	 * @param {Object} clip `id`, `src`.
+	 * @param {Object}  clip        `id`, `src`, and for a piece of a line `part` (from 0) and `more`.
+	 * @param {number}  clip.id     Sentence id.
+	 * @param {string}  clip.src    Audio address.
+	 * @param {number}  [clip.part] Which piece of the line.
+	 * @param {boolean} [clip.more] More pieces of the line are coming.
+	 * @return {boolean} Whether it was queued (false for a piece already held).
 	 */
 	push( clip ) {
-		this.items.push( clip );
-		if ( this.playingNow && this.starved ) {
+		const part = Number( clip.part ) || 0;
+		if ( this.items.some( ( item ) => item.id === clip.id && ( item.part || 0 ) === part ) ) {
+			return false; // Audio is never repeated.
+		}
+		const item = { id: clip.id, src: clip.src, part };
+		// Next to its own line, in part order; a line already (being) heard gets the piece next.
+		let at = this.items.length;
+		for ( let i = this.items.length - 1; i >= 0; i-- ) {
+			if ( this.items[ i ].id === clip.id ) {
+				at = ( this.items[ i ].part || 0 ) < part ? i + 1 : i;
+				if ( ( this.items[ i ].part || 0 ) < part ) {
+					break;
+				}
+			}
+		}
+		if ( at <= this.index ) {
+			at = this.index + 1;
+		}
+		this.items.splice( at, 0, item );
+		if ( clip.more ) {
+			this.open.add( clip.id );
+		} else {
+			this.open.delete( clip.id );
+		}
+		if ( this.playingNow && this.starved && ( this.holding === null || this.holding === clip.id || ! this.open.has( this.holding ) ) ) {
+			this.release();
+		}
+		return true;
+	}
+
+	/**
+	 * `transcript.voiceStatus` `done`: a line spoken in pieces has no more.
+	 *
+	 * @param {number} id Sentence id.
+	 */
+	close( id ) {
+		this.open.delete( id );
+		if ( this.holding === id ) {
+			this.release();
+		}
+	}
+
+	/** Whether any clip of a line is queued. */
+	has( id ) {
+		return this.items.some( ( item ) => item.id === id );
+	}
+
+	/** Stop waiting: play the next clip, or wait for one to arrive. */
+	release() {
+		clearTimeout( this.holdTimer );
+		this.holding = null;
+		if ( ! this.playingNow ) {
+			this.starved = false;
+			return;
+		}
+		if ( this.index + 1 < this.items.length ) {
 			this.starved = false;
 			this.go( this.index + 1 );
+		} else {
+			this.starved = true;
 		}
 	}
 
@@ -151,6 +226,8 @@ export default class VoiceQueue {
 	stop() {
 		this.playingNow = false;
 		this.starved = false;
+		clearTimeout( this.holdTimer );
+		this.holding = null;
 		this.el.pause();
 		this.el.removeAttribute( 'src' );
 		this.index = -1;
@@ -160,6 +237,20 @@ export default class VoiceQueue {
 
 	next() {
 		if ( ! this.playingNow ) {
+			return;
+		}
+		const now = this.items[ this.index ];
+		if ( ! this.finite && now && this.open.has( now.id ) && ! this.items.slice( this.index + 1 ).some( ( item ) => item.id === now.id ) ) {
+			// The rest of this line is still coming: wait for it rather than read a newer line first.
+			this.starved = true;
+			this.holding = now.id;
+			clearTimeout( this.holdTimer );
+			this.holdTimer = setTimeout( () => {
+				this.open.delete( now.id );
+				if ( this.holding === now.id ) {
+					this.release();
+				}
+			}, HOLD_MS );
 			return;
 		}
 		if ( this.index + 1 >= this.items.length ) {

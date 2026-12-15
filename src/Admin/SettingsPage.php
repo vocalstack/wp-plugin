@@ -48,6 +48,7 @@ final class SettingsPage {
 			'settings',
 			array(
 				'apiUrl'        => Settings::api_url(),
+				'pluginVersion' => VOCALSTACK_VERSION,
 				'dashboardUrl'  => Settings::dashboard_url(),
 				'adminPostUrl'  => admin_url( 'admin-post.php' ),
 				'exportNonce'   => wp_create_nonce( 'vocalstack_export' ),
@@ -55,6 +56,11 @@ final class SettingsPage {
 				'maxUploadSize' => (int) wp_max_upload_size(),
 				'previewUrl'    => WidgetPreview::url(),
 				'autoSummary'   => (bool) Settings::get( 'summary' ),
+				// What a transcription started from the admin sends unless changed there.
+				'translate'     => array_values( (array) Settings::get( 'translate' ) ),
+				'maxSilenceS'   => Settings::live()['maxSilenceS'],
+				// Whether VocalStack's API takes `settings.translate` yet.
+				'canTranslate'  => \VocalStack\WP\Capabilities::translate(),
 				// The outcome of a one-click Connect this administrator just came back from.
 				'connectNotice' => Connect::take_notice(),
 			)

@@ -22,6 +22,11 @@ tests_add_filter(
 
 require $vocalstack_tests_dir . '/includes/bootstrap.php';
 
+// The API takes settings.translate (CapabilitiesTest asks it, through a fake).
+tests_add_filter(
+	'vocalstack_api_supports_translate',
+	'__return_true'
+);
 // Tests never reach VocalStack: a request no test answered fails loudly.
 tests_add_filter(
 	'pre_http_request',

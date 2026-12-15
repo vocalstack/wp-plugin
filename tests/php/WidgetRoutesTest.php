@@ -89,9 +89,35 @@ final class WidgetRoutesTest extends \WP_UnitTestCase {
 		$live = $this->http->sent[0]['body'];
 		$this->assertSame( 300, $live['settings']['maxDurationS'] );
 		$this->assertSame( 'ro', $live['settings']['spokenLanguage'] );
-		$this->assertFalse( $live['settings']['voice'] );
+		$this->assertFalse( $live['settings']['translationTts'] );
+		$this->assertArrayNotHasKey( 'voice', $live['settings'], 'VocalStack refuses settings it does not know; `voice` is gone.' );
 		$this->assertArrayNotHasKey( 'source', $live );
 		$this->assertSame( 300, Policy::used( Policy::visitor(), 'record' )['seconds'], 'The longest recording is reserved.' );
+	}
+
+	public function test_a_widget_recording_ends_after_the_sites_silence_limit(): void {
+		Settings::update( array( 'max_silence' => 3 ) );
+		$this->vocalstack_starts_a_recording();
+
+		$response = $this->call( 'POST', 'widgets/record/start', array( 'ticket' => $this->record_ticket() ) );
+
+		$this->assertSame( 200, $response->get_status(), wp_json_encode( $response->get_data() ) );
+		$this->assertSame( 180, $response->get_data()['maxSilenceS'] );
+		$this->assertSame( 180, $this->http->sent[0]['body']['settings']['maxSilenceS'] );
+	}
+
+	public function test_a_pulled_stream_keeps_vocalstacks_own_silence_limit(): void {
+		$this->vocalstack_starts_a_recording();
+		$response = $this->call(
+			'POST',
+			'widgets/record/start',
+			array(
+				'ticket' => $this->record_ticket( array( 'sources' => 'stream:https://radio.example/live.mp3' ) ),
+				'source' => 'stream:https://radio.example/live.mp3',
+			)
+		);
+		$this->assertSame( 200, $response->get_status(), wp_json_encode( $response->get_data() ) );
+		$this->assertArrayNotHasKey( 'maxSilenceS', $this->http->sent[0]['body']['settings'], 'Music or a break counts as silence.' );
 	}
 
 	public function test_a_forged_ticket_starts_nothing(): void {

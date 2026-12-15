@@ -1346,3 +1346,112 @@ $vsa-mono: Menlo, Consolas, monospace;
 		align-items: flex-end;
 	}
 }
+
+// 0.7.0: upgrade offers, episode picker, support, speakers.
+.vsa-upgrade {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 8px 0 0;
+}
+
+.vsa-nav__count {
+	display: inline-block;
+	min-width: 18px;
+	margin-left: 6px;
+	padding: 0 5px;
+	border-radius: 9px;
+	background: #d63638;
+	color: #fff;
+	font-size: 11px;
+	line-height: 18px;
+	text-align: center;
+}
+
+.vsa-episodes {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 12px;
+	border: 1px solid $vsa-border;
+	border-radius: 4px;
+
+	&__actions {
+		display: flex;
+		gap: 12px;
+	}
+
+	&__list {
+		max-height: 240px;
+		margin: 0;
+		overflow-y: auto;
+
+		li {
+			margin: 0 0 6px;
+		}
+	}
+}
+
+.vsa-summary__points {
+	margin: 0 0 0 1.2em;
+	list-style: disc;
+}
+
+.vsa-live-recorder__notice .components-button.is-link {
+	text-align: left;
+}
+
+.vsa-row.is-unread .vsa-row__name {
+	font-weight: 600;
+}
+
+.vsa-row__main.is-static {
+	cursor: default;
+}
+
+.vsa-row__actions {
+	display: flex;
+	gap: 8px;
+	margin-left: auto;
+}
+
+.vsa-speaker-dot {
+	flex: none;
+	width: 12px;
+	height: 12px;
+	border-radius: 50%;
+	background: $vsa-muted;
+}
+
+.vsa-thread {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	max-width: 720px;
+	margin: 0;
+	list-style: none;
+
+	&__message {
+		margin: 0;
+		padding: 12px 16px;
+		border: 1px solid $vsa-border;
+		border-radius: 6px;
+		background: #fff;
+
+		&.is-support {
+			border-left: 3px solid $vsa-accent;
+		}
+
+		p {
+			margin: 0.4em 0 0;
+			white-space: pre-wrap;
+		}
+	}
+
+	&__meta {
+		display: flex;
+		gap: 8px;
+		align-items: baseline;
+	}
+}

@@ -10,7 +10,7 @@ import { errorMessage, seg, vs } from '../lib/api';
 import { when } from '../lib/format';
 import { navigate } from '../lib/router';
 import { txRow } from '../lib/tx';
-import { ApiBadge, Chevron, Chip, ErrorNotice, LangLabel, ListBar, ListSearch, PageHeader, PurgeModal, RowIcon, SelectBox, eachInTurn } from '../components/ui';
+import { ApiBadge, Chevron, Chip, ErrorNotice, LangLabel, ListBar, ListSearch, PageHeader, PurgeModal, RowIcon, SelectBox, bulkTranscriptions } from '../components/ui';
 import NewTranscription from './NewTranscription';
 
 const PAGE = 100;
@@ -173,7 +173,7 @@ export default function TranscriptionsList( { startNew = false } ) {
 	const bulk = async ( action ) => {
 		setBusy( true );
 		setNotice( '' );
-		const failed = await eachInTurn( ids, ( id ) => vs( `transcriptions/${ seg( id ) }/${ action }`, { method: 'POST' } ) );
+		const failed = await bulkTranscriptions( action, ids );
 		setBusy( false );
 		setSelected( {} );
 		setSelecting( false );
@@ -311,7 +311,7 @@ export default function TranscriptionsList( { startNew = false } ) {
 					count={ ids.length }
 					onClose={ () => setPurging( false ) }
 					onConfirm={ async () => {
-						const failed = await eachInTurn( ids, ( id ) => vs( `transcriptions/${ seg( id ) }/purge`, { method: 'POST' } ) );
+						const failed = await bulkTranscriptions( 'purge', ids );
 						setSelected( {} );
 						setSelecting( false );
 						reload();

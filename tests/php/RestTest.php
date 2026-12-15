@@ -40,6 +40,25 @@ final class RestTest extends TestCase {
 		$this->assertSame( 403, $this->call( 'POST', "/media/$id/transcribe" )->get_status() );
 	}
 
+	public function test_a_transcription_started_from_the_admin_can_choose_its_translate_languages(): void {
+		Settings::update( array( 'translate' => array( 'de' ) ) );
+		$this->login( 'editor' );
+		$response = $this->call( 'POST', '/media/' . $this->audio() . '/transcribe', array( 'translate' => array( 'es', 'fr' ) ) );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( array( 'es', 'fr' ), $this->vs->calls[0][1]['settings']['translate'] );
+
+		$this->vs->calls = array();
+		$this->call( 'POST', '/media/' . $this->audio() . '/transcribe', array( 'translate' => array() ) );
+		$this->assertArrayNotHasKey( 'translate', $this->vs->calls[0][1]['settings'], 'None chosen: none sent, not the site default.' );
+	}
+
+	public function test_translate_languages_are_checked(): void {
+		$this->login( 'editor' );
+		$response = $this->call( 'POST', '/media/' . $this->audio() . '/transcribe', array( 'translate' => array( 'es', '<script>' ) ) );
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( array(), $this->vs->calls );
+	}
+
 	public function test_editors_can_transcribe(): void {
 		$this->login( 'editor' );
 		$id       = $this->audio();

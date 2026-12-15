@@ -92,6 +92,12 @@
 	color: var(--vocalstack-accent);
 }
 
+:where(.vocalstack-player__background[aria-pressed="false"]) {
+	background: transparent;
+	color: var(--vocalstack-muted);
+	text-decoration: line-through;
+}
+
 :where(.vocalstack-player__language-status) {
 	color: var(--vocalstack-muted);
 	font-size: 0.9em;

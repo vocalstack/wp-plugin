@@ -37,6 +37,25 @@ export default class Publisher {
 		this.lastClock = 0;
 		this.finishing = false;
 		this.finished = null;
+		// When a line was last heard (or the socket first became ready): what
+		// VocalStack's silence limit counts from.
+		this.lastSpeech = 0;
+	}
+
+	/** Start the silence count again, as VocalStack does at a resume. */
+	resetSilence() {
+		this.lastSpeech = performance.now();
+	}
+
+	/** Seconds since speech was last heard; 0 before the socket was ready. */
+	silentSeconds() {
+		return this.lastSpeech ? ( performance.now() - this.lastSpeech ) / 1000 : 0;
+	}
+
+	heard( text ) {
+		if ( String( text ?? '' ).trim() ) {
+			this.lastSpeech = performance.now();
+		}
 	}
 
 	/**
@@ -71,15 +90,22 @@ export default class Publisher {
 				break;
 			case 'session.ready':
 				this.ready = true;
+				this.lastSpeech ||= performance.now();
 				this.flush();
 				this.on.ready?.();
 				break;
 			case 'transcript.sentence':
+				if ( frame.sentence?.status !== 'dropped' ) {
+					this.heard( frame.sentence?.text );
+				}
 				this.on.sentence?.( frame.sentence );
 				break;
-			case 'transcript.draft':
-				this.on.draft?.( ( frame.segments || [] ).map( ( s ) => s.text ).join( ' ' ) );
+			case 'transcript.draft': {
+				const text = ( frame.segments || [] ).map( ( s ) => s.text ).join( ' ' );
+				this.heard( text );
+				this.on.draft?.( text );
 				break;
+			}
 			case 'session.done':
 				this.on.draft?.( '' );
 				this.on.done?.( frame.reason );

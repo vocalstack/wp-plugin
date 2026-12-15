@@ -7,6 +7,8 @@ import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { audio, chevronRight, code, copy, language as languageIcon, video } from '@wordpress/icons';
 import { languageInfo, useLanguages } from '../lib/account';
+import { errorMessage, upgradeFor, vs } from '../lib/api';
+import UpgradeOffer from '../../shared/UpgradeOffer';
 import { broadcastIcon, microphone, music, radio, youtube } from './icons';
 
 const ROW_ICONS = { music, audio, video, mic: microphone, youtube, radio, rtmp: broadcastIcon, broadcast: broadcastIcon };
@@ -102,9 +104,11 @@ export function ListBar( { label, selecting, onToggleSelect, info, children } ) 
 
 export function ErrorNotice( { error, onRemove } ) {
 	if ( ! error ) return null;
+	const upgrade = upgradeFor( error );
 	return (
 		<Notice status="error" onRemove={ onRemove } isDismissible={ Boolean( onRemove ) }>
 			{ error }
+			{ upgrade && <UpgradeOffer upgrade={ upgrade } /> }
 		</Notice>
 	);
 }
@@ -131,7 +135,7 @@ export function CopyField( { value, label } ) {
 /**
  * A permanent delete, behind typing a word: nothing is sent until it matches.
  */
-export function PurgeModal( { what, count = 1, onConfirm, onClose } ) {
+export function PurgeModal( { what, count = 1, body, onConfirm, onClose } ) {
 	const word = __( 'delete', 'vocalstack' );
 	const [ typed, setTyped ] = useState( '' );
 	const [ busy, setBusy ] = useState( false );
@@ -150,9 +154,9 @@ export function PurgeModal( { what, count = 1, onConfirm, onClose } ) {
 	return (
 		<Modal title={ __( 'Delete permanently', 'vocalstack' ) } onRequestClose={ onClose } size="small">
 			<p>
-				{ count > 1
+				{ body ?? ( count > 1
 					? /* translators: %d: number of items */ sprintf( __( 'This permanently deletes %d items from your VocalStack account: their audio, transcripts and share links. It can’t be undone.', 'vocalstack' ), count )
-					: /* translators: %s: item name */ sprintf( __( 'This permanently deletes “%s” from your VocalStack account: its audio, transcript and share links. It can’t be undone.', 'vocalstack' ), what ) }
+					: /* translators: %s: item name */ sprintf( __( 'This permanently deletes “%s” from your VocalStack account: its audio, transcript and share links. It can’t be undone.', 'vocalstack' ), what ) ) }
 			</p>
 			<TextControl
 				/* translators: %s: the word to type */
@@ -187,6 +191,27 @@ export function SelectBox( { checked, onChange, label } ) {
 			aria-label={ label }
 		/>
 	);
+}
+
+/**
+ * Archive, restore or purge many transcriptions with VocalStack's bulk calls,
+ * 500 at a time; one failure doesn't stop the others.
+ *
+ * @param {string}   action  `archive`, `restore` or `purge`.
+ * @param {string[]} ids     Transcription ids.
+ * @return {Promise<string[]>} Why each one that failed did.
+ */
+export async function bulkTranscriptions( action, ids ) {
+	const failed = [];
+	for ( let i = 0; i < ids.length; i += 500 ) {
+		try {
+			const r = await vs( `transcriptions/${ action }`, { method: 'POST', data: { ids: ids.slice( i, i + 500 ) } } );
+			( r?.failed ?? [] ).forEach( ( f ) => failed.push( f.message || f.code ) );
+		} catch ( e ) {
+			failed.push( errorMessage( e ) );
+		}
+	}
+	return [ ...new Set( failed ) ];
 }
 
 /** Run `fn` on each id in turn, collecting failures. */

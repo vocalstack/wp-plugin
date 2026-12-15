@@ -26,6 +26,7 @@ import WorkspaceMark from '../components/WorkspaceMark';
 import WidgetPolicy from './WidgetPolicy';
 import ListeningLanguages from '../components/ListeningLanguages';
 import MetadataMapping from '../components/MetadataMapping';
+import { canTranslate } from '../lib/defaults';
 
 const LANGUAGES = [
 	[ '', __( 'Detect automatically', 'vocalstack' ) ],
@@ -274,7 +275,37 @@ export default function SettingsScreen( { section = 'account', onConnection } ) 
 					label={ __( 'Write a title and summary for new transcriptions', 'vocalstack' ) }
 					checked={ Boolean( settings.summary ) }
 					onChange={ ( v ) => setSetting( 'summary', v ) }
-					help={ __( 'VocalStack summarises each transcription of a minute or more once it finishes. The Summary widget shows it on your pages.', 'vocalstack' ) }
+					help={ __( 'VocalStack summarises each transcription of a minute or more once it finishes, with its key points for recordings over five minutes. The Summary widget shows them on your pages.', 'vocalstack' ) }
+					__nextHasNoMarginBottom
+				/>
+				<fieldset className="vsa-fieldset">
+					<legend>{ __( 'Translate into', 'vocalstack' ) }</legend>
+					{ ! canTranslate() && (
+						<Notice status="info" isDismissible={ false }>
+							{ __( 'VocalStack is still rolling this out. Languages chosen here are used once it is live; until then transcriptions are made without them.', 'vocalstack' ) }
+						</Notice>
+					) }
+					<p className="vsa-muted">
+						{ __( 'New transcriptions are translated into these languages while they are transcribed, so players and downloads switch to them at once instead of waiting. Translation is billed to your VocalStack account; at most 10 languages.', 'vocalstack' ) }
+					</p>
+					<ListeningLanguages
+						value={ settings.translate ?? [] }
+						onChange={ ( v ) => setSetting( 'translate', v ) }
+						languages={ languages }
+						max={ 10 }
+						voices={ false }
+						label={ __( 'Translate into', 'vocalstack' ) }
+						empty={ __( 'None: translations are made when someone asks for them.', 'vocalstack' ) }
+					/>
+				</fieldset>
+				<TextControl
+					label={ __( 'End live recordings after this many minutes with nothing said', 'vocalstack' ) }
+					type="number"
+					min={ 1 }
+					max={ 60 }
+					value={ String( settings.max_silence ?? 10 ) }
+					onChange={ ( v ) => setSetting( 'max_silence', v ) }
+					help={ __( 'Recordings from a microphone or a browser tab (the Record widget and the Live tab) are billed while they run. If someone forgets to stop one, VocalStack ends it after this long without speech; it warns a minute before. Streams VocalStack pulls are not cut short this way, as music or a break counts as silence.', 'vocalstack' ) }
 					__nextHasNoMarginBottom
 				/>
 				{ save }

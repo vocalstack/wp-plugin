@@ -104,8 +104,25 @@ shortcode or block can exceed:
 
 A widget's own options can only narrow these. Counters live in a small table
 keyed by user ID or a hashed IP and day, so a refused request costs nothing.
-VocalStack's own limits (balance, concurrency, `maxLiveSeconds`) still apply
-on top; the widget shows their refusal.
+VocalStack's own limits (balance, concurrency, the plan's longest
+transcription) still apply on top; the widget shows their refusal. Every live
+recording the site captures in a browser (microphone or tab: Record widget,
+Live tab) sends `maxSilenceS` from Settings → Transcription (10 minutes by
+default): VocalStack's own default is an hour, billed throughout, for a tab
+someone forgot. Pulled streams keep VocalStack's hour (music or a break
+counts as silence).
+
+VocalStack refuses settings it doesn't know (422). A setting newer than some
+deployments (`translate`, contract 2.7) is sent only when chosen and only once
+the API's `/v1/openapi.json` lists it (`Capabilities`, cached 12 hours; the
+admin hides the pickers until then).
+
+When VocalStack refuses on a plan limit its error carries `details.upgrade`
+(the plan with more, and a Billing link). The pass-through passes it on as is;
+the plugin's own routes (`Jobs::start`) pass it only to users with
+`vocalstack_manage`, through `TranscriberError::visible()`. The admin screens
+keep errors as message strings, so `errorMessage()` remembers the offer by
+message and `ErrorNotice` shows it.
 
 ## Styling a theme can override
 
@@ -134,6 +151,29 @@ One React app on the VocalStack page, with hash routes:
     #/broadcasts, #/broadcasts/<id>
     #/media                     Media Library audio/video (the current table)
     #/widgets                   shortcode generator + live preview
+    #/speakers, #/speakers/archived   saved speakers: rename, archive, delete
+    #/support, #/support/new, #/support/<id>   VocalStack support requests
     #/settings/<section>        account, transcription, display, widgets
 
 The current tabs become routes; `&tab=` links keep working.
+
+## Live recordings: warnings before VocalStack ends them
+
+VocalStack announces the time limit and the silence limit (`recording.expiring`,
+`recording.silence`) on listener sockets only, never on the publisher's, and a
+listener socket for a private recording needs a credential a browser must not
+get. So the publisher works them out itself (`widgets/shared/live-limits.js`):
+the recording's `maxDurationS` and `maxSilenceS` and the time of the last line
+its own socket heard (`Publisher.silentSeconds()`). `session.done`'s reason
+(`max_duration`, `max_silence`) says which ended it. The admin recorder reads
+the transcription again each minute near the end, because an upgrade extends a
+running recording.
+
+## Translations made in the background
+
+Since December 2026 VocalStack translates in the background: an export in a
+language waits up to 90 s and then answers `translation_pending`. No request
+here waits that long: the admin export reads `GET transcript?lang=` first (it
+starts the translation and says `translationPending`) and only downloads once it
+is done, and the SDK client never retries (`maxRetries: 0`), since it would
+sleep through `Retry-After` while a visitor or administrator waits.

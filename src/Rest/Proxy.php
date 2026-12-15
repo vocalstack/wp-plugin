@@ -62,9 +62,21 @@ final class Proxy {
 			'broadcasts/{id}',
 			'broadcasts/{id}/share-links',
 			'broadcasts/{id}/audio-sources/{id}/check',
+			'speakers',
+			'speakers/{id}',
+			'support/tickets',
+			'support/tickets/{id}',
 		),
 		'POST'   => array(
 			'tags',
+			'transcriptions/archive',
+			'transcriptions/restore',
+			'transcriptions/purge',
+			'speakers/{id}/archive',
+			'speakers/{id}/restore',
+			'support/tickets',
+			'support/tickets/{id}/messages',
+			'support/tickets/{id}/close',
 			'tags/{id}/transcriptions',
 			'metadata-fields',
 			'corrections/{id}/revert',
@@ -95,6 +107,7 @@ final class Proxy {
 		),
 		'PATCH'  => array(
 			'tags/{id}',
+			'speakers/{id}',
 			'metadata-fields/{id}',
 			'transcriptions/{id}',
 			'broadcasts/{id}',
@@ -106,6 +119,7 @@ final class Proxy {
 		),
 		'DELETE' => array(
 			'tags/{id}',
+			'speakers/{id}',
 			'metadata-fields/{id}',
 			'transcriptions/{id}/broadcasts/{id}',
 			'broadcasts/{id}/audio-sources/{id}',
@@ -202,8 +216,13 @@ final class Proxy {
 		}
 		$body = null;
 		if ( 'GET' !== $method ) {
-			$body                    = $request->get_body();
-			$body                    = '' === $body ? null : $body;
+			$body = $request->get_body();
+			$body = '' === $body ? null : $body;
+			// A saved speaker is only renamed here: consent to clone a voice is given in VocalStack.
+			if ( 'PATCH' === $method && preg_match( '#^speakers/' . self::ID . '$#', $path ) ) {
+				$sent = json_decode( (string) $body, true );
+				$body = (string) wp_json_encode( array_intersect_key( is_array( $sent ) ? $sent : array(), array( 'name' => true ) ) );
+			}
 			$headers['content-type'] = 'application/json';
 		}
 
@@ -222,7 +241,12 @@ final class Proxy {
 		if ( 'GET' !== $method && $response->status < 400 ) {
 			// A tag, a correction, a summary or an archive changes what the public widgets show: they read it fresh.
 			Library::flush();
-			if ( preg_match( '#^transcriptions/(' . self::ID . ')#', $path, $m ) ) {
+			if ( preg_match( '#^transcriptions/(archive|restore|purge)$#', $path ) ) {
+				$sent = json_decode( (string) $body, true );
+				foreach ( is_array( $sent['ids'] ?? null ) ? $sent['ids'] : array() as $id ) {
+					delete_transient( 'vocalstack_player_' . md5( (string) $id ) );
+				}
+			} elseif ( preg_match( '#^transcriptions/(' . self::ID . ')#', $path, $m ) ) {
 				delete_transient( 'vocalstack_player_' . md5( $m[1] ) );
 			}
 		}

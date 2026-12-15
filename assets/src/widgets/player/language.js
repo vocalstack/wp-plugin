@@ -21,7 +21,8 @@ import VoiceQueue from '../shared/voice-queue';
  * @param {HTMLMediaElement|null} media  The transcription's own player.
  * @param {Object}                source How to reach the transcription: `token()` (a media token, or ''),
  *                                       `transcription()` (the id, for a broadcast); for a live broadcast
- *                                       `isLive()` and `live(lang)`.
+ *                                       `isLive()` and `live(lang)`, and `spoken(id)` told each line
+ *                                       the spoken translation starts.
  * @return {{ reset: Function, lang: Function }|null} Controls, or null without a selector.
  */
 export default function languages( root, config, view, media, source ) {
@@ -40,7 +41,10 @@ export default function languages( root, config, view, media, source ) {
 		speak.setAttribute( 'aria-pressed', String( playing ) );
 	};
 	const queue = new VoiceQueue( {
-		sentence: ( id ) => view?.highlightId( id ),
+		sentence: ( id ) => {
+			view?.highlightId( id );
+			source.spoken?.( id );
+		},
 		state: ( state ) => {
 			label( state === 'playing' || state === 'waiting' );
 			if ( state === 'waiting' ) {

@@ -16,6 +16,7 @@ import LiveRecorder from '../components/LiveRecorder';
 import { CopyField, ErrorNotice, PageHeader } from '../components/ui';
 import { languageOptions, SPEAKER_OPTIONS, useLanguages } from '../lib/account';
 import { errorMessage, seg, vs } from '../lib/api';
+import { newSettings, siteTranslate, useLastLanguage } from '../lib/defaults';
 import { clock, slugify } from '../lib/format';
 import { navigate } from '../lib/router';
 import { CODE_MIN } from './NewBroadcast';
@@ -37,6 +38,7 @@ export default function LiveScreen( { broadcastId = '' } ) {
 	const [ url, setUrl ] = useState( '' );
 	const [ name, setName ] = useState( '' );
 	const [ language, setLanguage ] = useState( '' );
+	const pickLanguage = useLastLanguage( language, setLanguage );
 	const [ speakers, setSpeakers ] = useState( 'auto' );
 	const [ broadcasts, setBroadcasts ] = useState( null );
 	const [ feed, setFeed ] = useState( broadcastId || NONE );
@@ -97,7 +99,7 @@ export default function LiveScreen( { broadcastId = '' } ) {
 				return;
 			}
 		}
-		const settings = { speakerLabels: speakers, ...( language ? { spokenLanguage: language } : {} ) };
+		const settings = newSettings( { language, speakers, translate: siteTranslate(), live: fromBrowser } );
 		try {
 			let broadcast = chosen ?? null;
 			if ( feed === NEW ) {
@@ -179,7 +181,7 @@ export default function LiveScreen( { broadcastId = '' } ) {
 							) }
 							<TextControl label={ __( 'Name', 'vocalstack' ) } value={ name } onChange={ setName } placeholder={ defaultName() } maxLength={ 120 } __nextHasNoMarginBottom />
 							<div className="vsa-grid-2">
-								<SelectControl label={ __( 'Spoken language', 'vocalstack' ) } value={ language } options={ languageOptions( languages ) } onChange={ setLanguage } __nextHasNoMarginBottom />
+								<SelectControl label={ __( 'Spoken language', 'vocalstack' ) } value={ language } options={ languageOptions( languages ) } onChange={ pickLanguage } __nextHasNoMarginBottom />
 								<SelectControl label={ __( 'Speaker labels', 'vocalstack' ) } value={ speakers } options={ SPEAKER_OPTIONS } onChange={ setSpeakers } __nextHasNoMarginBottom />
 							</div>
 						</div>

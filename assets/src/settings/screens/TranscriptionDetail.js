@@ -18,6 +18,8 @@ import ShareLinks from '../components/ShareLinks';
 import TranscriptionTags from '../components/Tags';
 import TranscriptionMetadata from '../components/Metadata';
 import VoiceTracks from '../components/VoiceTracks';
+import ListeningLanguages from '../components/ListeningLanguages';
+import { canTranslate } from '../lib/defaults';
 import TranscriptionWidget from '../components/TranscriptionWidget';
 import { ApiBadge, Chip, ErrorNotice, LangLabel, PageHeader, PurgeModal, RowIcon } from '../components/ui';
 
@@ -112,6 +114,16 @@ function Summary( { transcriptionId } ) {
 					.map( ( p, i ) => (
 						<p key={ i }>{ p }</p>
 					) ) }
+				{ Array.isArray( summary.keyPoints ) && summary.keyPoints.length > 0 && (
+					<>
+						<h4>{ __( 'Key points', 'vocalstack' ) }</h4>
+						<ul className="vsa-summary__points">
+							{ summary.keyPoints.map( ( point, i ) => (
+								<li key={ i }>{ point }</li>
+							) ) }
+						</ul>
+					</>
+				) }
 			</div>
 		);
 	}
@@ -137,6 +149,28 @@ function Exports( { transcriptionId, name, languages } ) {
 	const [ timestamps, setTimestamps ] = useState( true );
 	const [ speakers, setSpeakers ] = useState( true );
 	const [ summary, setSummary ] = useState( false );
+	// A translation is made in the background: wait for it here, then download.
+	const [ translating, setTranslating ] = useState( '' );
+	const [ error, setError ] = useState( '' );
+	const download = async ( format ) => {
+		setError( '' );
+		if ( lang ) {
+			setTranslating( format );
+			try {
+				for ( let i = 0; i < 60; i++ ) {
+					const read = await vs( `transcriptions/${ seg( transcriptionId ) }/transcript`, { query: { lang } } );
+					if ( ! read?.translationPending ) break;
+					await new Promise( ( r ) => setTimeout( r, 5000 ) );
+				}
+			} catch ( e ) {
+				setError( errorMessage( e ) );
+				setTranslating( '' );
+				return;
+			}
+			setTranslating( '' );
+		}
+		window.location.assign( link( format ) );
+	};
 	const link = ( format ) =>
 		`${ adminPostUrl }?${ new URLSearchParams( {
 			action: 'vocalstack_export',
@@ -166,10 +200,12 @@ function Exports( { transcriptionId, name, languages } ) {
 				<CheckboxControl label={ __( 'Speaker names', 'vocalstack' ) } checked={ speakers } onChange={ setSpeakers } __nextHasNoMarginBottom />
 				<CheckboxControl label={ __( 'Include the summary', 'vocalstack' ) } checked={ summary } onChange={ setSummary } __nextHasNoMarginBottom />
 			</div>
+			{ translating && <p className="vsa-muted">{ __( 'Translating… the download starts when it is ready.', 'vocalstack' ) }</p> }
+			<ErrorNotice error={ error } />
 			<ul className="vsa-exports">
 			{ formats.map( ( [ format, label ] ) => (
 				<li key={ format }>
-					<Button variant="secondary" href={ link( format ) }>
+					<Button variant="secondary" onClick={ () => download( format ) } isBusy={ translating === format } disabled={ Boolean( translating ) }>
 						{ label }
 					</Button>
 				</li>
@@ -183,6 +219,8 @@ function SettingsForm( { transcription, onSaved } ) {
 	const languages = useLanguages();
 	const [ language, setLanguage ] = useState( transcription.settings?.spokenLanguage ?? '' );
 	const [ speakers, setSpeakers ] = useState( transcription.settings?.speakerLabels ?? 'off' );
+	const [ translate, setTranslate ] = useState( transcription.settings?.translate ?? [] );
+	const [ translateTouched, setTranslateTouched ] = useState( false );
 	const [ busy, setBusy ] = useState( false );
 	const [ error, setError ] = useState( '' );
 	const [ saved, setSaved ] = useState( false );
@@ -193,7 +231,14 @@ function SettingsForm( { transcription, onSaved } ) {
 		try {
 			const t = await vs( `transcriptions/${ seg( transcription.id ) }`, {
 				method: 'PATCH',
-				data: { settings: { spokenLanguage: language || null, speakerLabels: speakers } },
+				data: {
+					settings: {
+						spokenLanguage: language || null,
+						speakerLabels: speakers,
+						// Sent only when changed: VocalStack before contract 2.7 refuses the field.
+						...( translateTouched && canTranslate() ? { translate: translate.filter( ( code ) => code !== language ) } : {} ),
+					},
+				},
 			} );
 			onSaved( t );
 			setSaved( true );
@@ -212,6 +257,24 @@ function SettingsForm( { transcription, onSaved } ) {
 			</p>
 			<SelectControl label={ __( 'Spoken language', 'vocalstack' ) } value={ language } options={ languageOptions( languages ) } onChange={ setLanguage } __nextHasNoMarginBottom />
 			<SelectControl label={ __( 'Speaker labels', 'vocalstack' ) } value={ speakers } options={ SPEAKER_OPTIONS } onChange={ setSpeakers } __nextHasNoMarginBottom />
+			{ canTranslate() && (
+			<fieldset className="vsa-fieldset">
+				<legend>{ __( 'Translate into', 'vocalstack' ) }</legend>
+				<p className="vsa-muted">{ __( 'A language added to a finished transcription is translated when someone reads it in that language. Billed to your VocalStack account; at most 10.', 'vocalstack' ) }</p>
+				<ListeningLanguages
+					value={ translate }
+					onChange={ ( v ) => {
+						setTranslate( v );
+						setTranslateTouched( true );
+					} }
+					languages={ languages }
+					max={ 10 }
+					voices={ false }
+					label={ __( 'Translate into', 'vocalstack' ) }
+					empty={ __( 'None.', 'vocalstack' ) }
+				/>
+			</fieldset>
+			) }
 			<ErrorNotice error={ error } />
 			{ saved && <Notice status="success" onRemove={ () => setSaved( false ) }>{ __( 'Settings saved.', 'vocalstack' ) }</Notice> }
 			<div>

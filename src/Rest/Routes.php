@@ -96,13 +96,21 @@ final class Routes {
 				'callback'            => array( self::class, 'transcribe' ),
 				'permission_callback' => array( self::class, 'can_transcribe' ),
 				'args'                => $id + array(
-					'language' => array(
+					'language'  => array(
 						'type'    => 'string',
 						'pattern' => '^([a-z]{2,3}(-[A-Za-z]{2,4})?)?$',
 					),
-					'speakers' => array(
+					'speakers'  => array(
 						'type' => 'string',
 						'enum' => array( 'off', 'auto', 'on' ),
+					),
+					'translate' => array(
+						'type'     => 'array',
+						'items'    => array(
+							'type'    => 'string',
+							'pattern' => '^[a-z]{2,3}(-[A-Za-z]{2,4})?$',
+						),
+						'maxItems' => Settings::MAX_TRANSLATE,
 					),
 				),
 			)
@@ -253,6 +261,13 @@ final class Routes {
 		}
 		if ( $request->has_param( 'speakers' ) ) {
 			$settings['speakerLabels'] = (string) $request['speakers'];
+		}
+		if ( $request->has_param( 'translate' ) ) {
+			unset( $settings['translate'] );
+			$codes = array_values( array_unique( array_filter( array_map( 'strval', (array) $request['translate'] ), fn( $c ) => (bool) preg_match( '/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/', $c ) ) ) );
+			if ( $codes && \VocalStack\WP\Capabilities::translate() ) {
+				$settings['translate'] = array_slice( $codes, 0, Settings::MAX_TRANSLATE );
+			}
 		}
 		return Jobs::start( (int) $request['id'], $settings );
 	}

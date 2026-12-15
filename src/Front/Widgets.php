@@ -231,6 +231,7 @@ final class Widgets {
 			}
 			$args['heading']    = $options['heading'] ? $summary['title'] : '';
 			$args['paragraphs'] = $summary['paragraphs'];
+			$args['key_points'] = $summary['keyPoints'];
 		} elseif ( 'download' === $type ) {
 			$formats = Schema::download_formats( (string) $options['formats'] );
 			if ( ! $formats || '' === Library::transcription_of( $options ) ) {

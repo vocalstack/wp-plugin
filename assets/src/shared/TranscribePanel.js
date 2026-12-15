@@ -6,6 +6,8 @@ import apiFetch from '@wordpress/api-fetch';
 import { Button, Notice, TextareaControl, Spinner } from '@wordpress/components';
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
+import { errorMessage, upgradeFor } from '../settings/lib/api';
+import UpgradeOffer from './UpgradeOffer';
 
 const PENDING = [ 'queued', 'fetching', 'cropping', 'transcribing' ];
 const POLL_MS = 3000;
@@ -77,7 +79,7 @@ export default function TranscribePanel( { id, compact = false } ) {
 		try {
 			setData( await apiFetch( { path: path( id ) } ) );
 		} catch ( e ) {
-			setError( e.message );
+			setError( errorMessage( e ) );
 		}
 	}, [ id ] );
 
@@ -100,7 +102,7 @@ export default function TranscribePanel( { id, compact = false } ) {
 			setData( await apiFetch( { path: path( id, action ), method: 'POST', ...options } ) );
 			return true;
 		} catch ( e ) {
-			setError( e.message );
+			setError( errorMessage( e ) );
 			load();
 			return false;
 		} finally {
@@ -141,7 +143,12 @@ export default function TranscribePanel( { id, compact = false } ) {
 
 	return (
 		<div className={ `vocalstack-panel${ compact ? ' is-compact' : '' }` }>
-			{ error && <Notice status="error" onRemove={ () => setError( '' ) }>{ error }</Notice> }
+			{ error && (
+				<Notice status="error" onRemove={ () => setError( '' ) }>
+					{ error }
+					{ upgradeFor( error ) && <UpgradeOffer upgrade={ upgradeFor( error ) } /> }
+				</Notice>
+			) }
 			{ data.state === 'failed' && data.error && (
 				<Notice status="error" isDismissible={ false }>
 					{ sprintf( /* translators: %s: error message */ __( 'Transcription failed: %s', 'vocalstack' ), data.error ) }

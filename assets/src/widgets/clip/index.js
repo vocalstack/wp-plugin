@@ -8,6 +8,7 @@
  */
 import { __ } from '@wordpress/i18n';
 import { api, boot, part, status } from '../shared/dom';
+import { unplayableMessage } from '../shared/playable';
 import './clip.scss';
 
 boot( 'clip', async ( root, config ) => {
@@ -47,7 +48,7 @@ boot( 'clip', async ( root, config ) => {
 	media.addEventListener( 'ended', () => playing( false ) );
 	media.addEventListener( 'error', () => {
 		playing( false );
-		status( line, __( 'The audio could not be played.', 'vocalstack' ), true );
+		status( line, unplayableMessage( media.error ) || __( 'The audio could not be played.', 'vocalstack' ), true );
 	} );
 
 	button.disabled = false;

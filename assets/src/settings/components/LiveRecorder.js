@@ -8,7 +8,10 @@ import { useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { capture } from '../../widgets/shared/capture';
 import Publisher from '../../widgets/shared/publisher';
+import { endedMessage, liveNotice, TIME_WARNING_S } from '../../widgets/shared/live-limits';
 import { errorMessage, seg, vs } from '../lib/api';
+import { dashboardUrl } from '../lib/config';
+import { siteMaxSilenceS } from '../lib/defaults';
 import { clock } from '../lib/format';
 
 const RETRIES = 7;
@@ -35,10 +38,46 @@ export default function LiveRecorder( { stream, transcriptionId, streamUrl, onFi
 	const [ paused, setPaused ] = useState( false );
 	const pausedRef = useRef( false );
 	const [ pausing, setPausing ] = useState( false );
+	// The recording's limits as VocalStack holds them: a plan upgrade made
+	// while it runs moves `maxSeconds` later, so they are read again near the end.
+	const limits = useRef( { maxSeconds: 0, maxSilenceS: siteMaxSilenceS() } );
+	const [ notice, setNotice ] = useState( null );
 
 	useEffect( () => {
 		const started = performance.now();
-		const tick = setInterval( () => setElapsed( ( performance.now() - started ) / 1000 ), 500 );
+		let lastRead = 0;
+		const readLimits = () => {
+			lastRead = performance.now();
+			vs( `transcriptions/${ seg( transcriptionId ) }` ).then(
+				( t ) => {
+					const max = Number( t?.maxDurationS ) || 0;
+					// Counted from the transcription's start, which came a moment before this recorder's.
+					const since = Date.parse( t?.startedAt ?? '' );
+					const offset = Number.isFinite( since ) ? Math.max( 0, ( Date.now() - since ) / 1000 - ( performance.now() - started ) / 1000 ) : 0;
+					limits.current = {
+						maxSeconds: max ? Math.max( 0, max - offset ) : 0,
+						maxSilenceS: Number( t?.maxSilenceS ?? t?.settings?.maxSilenceS ) || limits.current.maxSilenceS,
+					};
+				},
+				() => {}
+			);
+		};
+		readLimits();
+		const tick = setInterval( () => {
+			const seconds = ( performance.now() - started ) / 1000;
+			setElapsed( seconds );
+			if ( pausedRef.current || ! [ 'recording', 'warming' ].includes( stateRef.current ) ) {
+				setNotice( null );
+				return;
+			}
+			const { maxSeconds, maxSilenceS } = limits.current;
+			const next = liveNotice( { elapsed: seconds, maxSeconds, silent: publisher.current?.silentSeconds() ?? 0, maxSilenceS } );
+			setNotice( ( was ) => ( was?.text === next?.text ? was : next ) );
+			// Near the time limit, look again each minute: an upgrade extends it.
+			if ( maxSeconds && maxSeconds - seconds <= TIME_WARNING_S && performance.now() - lastRead > 60000 ) {
+				readLimits();
+			}
+		}, 500 );
 
 		const reconnect = async () => {
 			setState( 'reconnecting' );
@@ -69,8 +108,10 @@ export default function LiveRecorder( { stream, transcriptionId, streamUrl, onFi
 				} ),
 			draft: setDraft,
 			done: ( reason ) => {
-				if ( reason === 'max_duration' ) {
-					setError( __( 'The recording reached its time limit.', 'vocalstack' ) );
+				const why = endedMessage( reason, limits.current.maxSilenceS );
+				if ( why ) {
+					setError( why );
+					stop();
 				}
 			},
 			error: ( frame ) => setError( frame.message || __( 'The recording failed.', 'vocalstack' ) ),
@@ -135,6 +176,10 @@ export default function LiveRecorder( { stream, transcriptionId, streamUrl, onFi
 			await vs( `transcriptions/${ seg( transcriptionId ) }/${ next ? 'pause' : 'resume' }`, { method: 'POST' } );
 			pausedRef.current = next;
 			setPaused( next );
+			if ( ! next ) {
+				// VocalStack doesn't count time paused, and starts the silence count again at a resume.
+				publisher.current?.resetSilence();
+			}
 		} catch ( e ) {
 			setError( errorMessage( e ) );
 		} finally {
@@ -168,6 +213,19 @@ export default function LiveRecorder( { stream, transcriptionId, streamUrl, onFi
 					{ __( 'Stop', 'vocalstack' ) }
 				</Button>
 			</div>
+			{ notice && ! error && (
+				<Notice status="warning" isDismissible={ false } className="vsa-live-recorder__notice">
+					{ notice.text }
+					{ notice.kind === 'time' && (
+						<>
+							{ ' ' }
+							<Button variant="link" href={ `${ dashboardUrl }/billing?open=premium` } target="_blank" rel="noopener noreferrer">
+								{ __( 'Longer recordings come with a bigger plan. Upgrade now and this recording carries on.', 'vocalstack' ) }
+							</Button>
+						</>
+					) }
+				</Notice>
+			) }
 			{ error && (
 				<Notice status="warning" isDismissible={ false }>
 					{ error }

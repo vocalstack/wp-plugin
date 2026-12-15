@@ -101,7 +101,9 @@ final class Plugin {
 			self::$sdk = new \VocalStack\VocalStack(
 				apiKey: Settings::api_key(),
 				baseUrl: Settings::api_url(),
-				maxRetries: 1,
+				// No retry: the SDK sleeps through Retry-After (up to 60 s), and
+				// these calls answer a visitor or an administrator waiting on a page.
+				maxRetries: 0,
 				httpClient: self::http_client(),
 			);
 		}

@@ -15,6 +15,8 @@ import TranscriptView from '../shared/transcript';
 import LiveAudio, { supported as liveAudioSupported } from '../shared/live-audio';
 import languages from './language';
 import { voiceFormat } from '../shared/voice-queue';
+import Background from '../shared/background';
+import { unplayable } from '../shared/playable';
 import './player.scss';
 
 boot( 'player', ( root, config ) => {
@@ -47,6 +49,7 @@ boot( 'player', ( root, config ) => {
 
 async function transcription( root, config, view, media ) {
 	const line = part( root, 'status' );
+	unplayable( media, line );
 	try {
 		const data = await api( config, 'widgets/player/source', { params: { ticket: config.ticket } } );
 		media.src = data.audioUrl;
@@ -89,6 +92,8 @@ async function broadcast( root, config, view, media ) {
 	const live = part( root, 'live' );
 	const listen = part( root, 'listen' );
 	const share = part( root, 'share' );
+	const bedToggle = part( root, 'background' );
+	unplayable( media, line );
 	let source;
 	try {
 		source = await api( config, 'widgets/player/source', { params: { ticket: config.ticket } } );
@@ -110,6 +115,22 @@ async function broadcast( root, config, view, media ) {
 	const raw = new Map();
 	const segmentTranslations = new Map();
 	let lc = null;
+	// The original background under the spoken translation, and whether this listener wants it.
+	let bed = null;
+	let bedWanted = true;
+	// Live: the line a listener picked that has no voice yet, and the lines asked for already.
+	let wanted = null;
+	const askedVoice = new Set();
+
+	/** The voiced language being heard live, or ''. */
+	const voicedLang = () => ( isLive && lc?.lang() && lc.voiced( lc.lang() ) ? lc.lang() : '' );
+
+	const showBedToggle = () => {
+		if ( bedToggle ) {
+			bedToggle.hidden = ! voicedLang();
+			bedToggle.setAttribute( 'aria-pressed', String( bedWanted ) );
+		}
+	};
 
 	/** A live sentence's text in the listener's language, once every segment of it is translated. */
 	const shown = ( s ) => {
@@ -131,12 +152,56 @@ async function broadcast( root, config, view, media ) {
 	};
 	const rerenderLive = () => raw.forEach( ( s ) => view?.upsert( shown( s ) ) );
 
+	/**
+	 * A listener picked a line while hearing a voice live: play it if it was
+	 * spoken, else ask VocalStack to speak it next (once per line, after a moment).
+	 *
+	 * @param {number|null} id Sentence id.
+	 */
+	const pickLive = ( id ) => {
+		if ( id === null || ! lc ) {
+			return;
+		}
+		bed?.start();
+		if ( lc.queue.has( id ) ) {
+			wanted = null;
+			lc.queue.playFrom( id );
+			return;
+		}
+		wanted = id;
+		status( lc.line, __( 'Getting that line…', 'vocalstack' ) );
+		if ( ! askedVoice.has( id ) ) {
+			askedVoice.add( id );
+			setTimeout( () => {
+				if ( isLive && wanted === id && ! lc.queue.has( id ) ) {
+					listener?.send( { type: 'subscribe.update', voiceFromSentenceId: id } );
+				}
+			}, 1200 );
+		}
+	};
+
 	/** The listener chose a language while the broadcast is live. */
 	const liveLanguage = ( lang ) => {
 		listener?.send( { type: 'subscribe.update', lang: lang || null } );
 		rerenderLive();
 		lc.queue.stop();
-		if ( lang && lc.voiced( lang ) ) {
+		wanted = null;
+		const voiced = Boolean( lang && lc.voiced( lang ) );
+		// The background is asked for only with a voiced language set.
+		if ( lang ) {
+			listener?.send( { type: 'subscribe.update', background: voiced && bedWanted } );
+		}
+		if ( ! voiced ) {
+			bed?.clear();
+		}
+		showBedToggle();
+		if ( view ) {
+			if ( voiced && media ) {
+				view.link( media );
+			}
+			view.onPick = voiced ? pickLive : null;
+		}
+		if ( voiced ) {
 			lc.queue.live();
 			lc.speak.hidden = false;
 			lc.speak.textContent = __( 'Listen', 'vocalstack' );
@@ -196,6 +261,10 @@ async function broadcast( root, config, view, media ) {
 		listener?.close();
 		audio?.stop();
 		audio = null;
+		bed?.stop();
+		bed = new Background( { ask: ( fromS ) => listener?.send( { type: 'subscribe.update', backgroundFromS: fromS } ) } );
+		wanted = null;
+		askedVoice.clear();
 		media.pause();
 		media.hidden = true;
 		media.removeAttribute( 'src' );
@@ -209,9 +278,53 @@ async function broadcast( root, config, view, media ) {
 		listen.hidden = ! liveAudioSupported();
 		listen.setAttribute( 'aria-pressed', 'false' );
 		listen.textContent = __( 'Listen live', 'vocalstack' );
+		const endLive = () => {
+			isLive = false;
+			view?.setDraft( '' );
+			status( line, __( 'The broadcast has ended.', 'vocalstack' ) );
+			listen.hidden = true;
+			audio?.stop();
+			audio = null;
+			bed?.stop();
+			bed = null;
+			showBedToggle();
+		};
 		listener = subscribe( config, source, transcriptionId, lc?.lang() || '', {
-			ready: () => loadBacklog( transcriptionId ),
+			ready: ( frame ) => {
+				if ( ( frame.sealed || [] ).some( wholeRecording ) ) {
+					// Sealed tracks are named only once the recording has ended: the
+					// `recording.state` that said so may have been missed while reconnecting.
+					endLive();
+					showRecording( transcriptionId );
+					return Promise.resolve();
+				}
+				return loadBacklog( transcriptionId );
+			},
 			sentence: ( s ) => upsertLive( s ),
+			lines: ( frame ) => {
+				// Lines already said, newly translated into the listener's language.
+				( frame.items || [] ).forEach( ( item ) => {
+					const s = raw.get( item.sentenceId );
+					if ( s && typeof item.text === 'string' ) {
+						s.translations = { ...s.translations, [ frame.lang ]: item.text };
+						if ( frame.lang === lc?.lang() ) {
+							view?.upsert( shown( s ) );
+						}
+					}
+				} );
+			},
+			voiceStatus: ( frame ) => {
+				if ( frame.state === 'done' && lc && frame.lang === lc.lang() && typeof frame.sentenceId === 'number' ) {
+					lc.queue.close( frame.sentenceId );
+				}
+			},
+			background: ( frame ) => bed?.piece( frame ),
+			backgroundParts: ( frame ) => bed?.parts( frame ),
+			media: ( frame ) => {
+				if ( ! isLive && frame.state === 'sealed' && wholeRecording( frame.kind ) ) {
+					showRecording( transcriptionId );
+				}
+			},
 			translated: ( frame ) => {
 				segmentTranslations.set( frame.seq, { ...segmentTranslations.get( frame.seq ), ...frame.translations } );
 				raw.forEach( ( s ) => {
@@ -221,30 +334,71 @@ async function broadcast( root, config, view, media ) {
 				} );
 			},
 			voice: ( frame ) => {
-				if ( lc && frame.lang === lc.lang() && ( frame.url || frame.audio ) ) {
-					const src = frame.url ? `${ config.api }${ frame.url }${ frame.url.includes( '?' ) ? '&' : '?' }format=${ voiceFormat() }` : `data:audio/ogg;base64,${ frame.audio }`;
-					lc.queue.push( { id: frame.sentenceId, src } );
+				const src = lc && frame.lang === lc.lang() ? voiceSource( config, frame ) : '';
+				if ( src ) {
+					lc.queue.push( { id: frame.sentenceId, src, part: frame.part, more: frame.more } );
+					if ( wanted === frame.sentenceId ) {
+						wanted = null;
+						lc.queue.playFrom( frame.sentenceId );
+					}
 				}
 			},
 			draft: ( text ) => view?.setDraft( text ),
 			audio: ( bytes ) => audio?.push( bytes ),
-			ended: () => {
-				isLive = false;
-				view?.setDraft( '' );
-				status( line, __( 'The broadcast has ended.', 'vocalstack' ) );
-				listen.hidden = true;
-				audio?.stop();
-				audio = null;
-			},
+			ended: endLive,
 		} );
+	};
+
+	/**
+	 * The recording just ended is stored whole (`recording.media` sealed): play
+	 * it, with its transcript, in place of the live view.
+	 *
+	 * @param {string} transcriptionId The transcription.
+	 */
+	const showRecording = ( transcriptionId ) => {
+		if ( isLive || liveId !== transcriptionId ) {
+			return;
+		}
+		listener?.close();
+		listener = null;
+		if ( view ) {
+			view.options.live = false;
+			view.onPick = null;
+		}
+		media.src = `${ config.api }/v1/transcriptions/${ encodeURIComponent( transcriptionId ) }/audio?kind=delivery&format=mp3`;
+		media.hidden = false;
+		status( line, __( 'The broadcast has ended. Here is the recording.', 'vocalstack' ) );
+		loadBacklog( transcriptionId );
 	};
 
 	lc = languages( root, config, view, media, {
 		transcription: () => ( isLive ? liveId : source.last?.transcriptionId ) || '',
 		isLive: () => isLive,
 		live: liveLanguage,
+		// The background follows the line being read.
+		spoken: ( id ) => {
+			const s = id === null ? null : raw.get( id );
+			if ( s && isLive && voicedLang() ) {
+				// The page was clicked to play the voice, so the background may start too.
+				bed?.start();
+				bed?.align( s.start );
+			}
+		},
+	} );
+	bedToggle?.addEventListener( 'click', () => {
+		bedWanted = ! bedWanted;
+		bed?.setEnabled( bedWanted );
+		if ( bedWanted ) {
+			bed?.start();
+		}
+		listener?.send( { type: 'subscribe.update', background: Boolean( voicedLang() ) && bedWanted } );
+		showBedToggle();
 	} );
 	lc?.speak.addEventListener( 'click', () => {
+		// A click lets the background's audio start.
+		if ( isLive && voicedLang() ) {
+			bed?.start();
+		}
 		// Hearing the translation replaces hearing the original live audio.
 		if ( isLive && audio ) {
 			audio.stop();
@@ -306,6 +460,7 @@ async function broadcast( root, config, view, media ) {
 function subscribe( config, source, transcriptionId, lang, on ) {
 	let lastSeq = 0;
 	let wantsAudio = false;
+	let wantsBackground = false;
 	let wantsLang = lang;
 	// The listener's language rides on the address too, so a reconnect keeps it.
 	const address = () => `${ config.socket }/v1/transcriptions/${ encodeURIComponent( transcriptionId ) }/subscribe?role=listener${ wantsLang ? `&lang=${ encodeURIComponent( wantsLang ) }` : '' }`;
@@ -315,14 +470,17 @@ function subscribe( config, source, transcriptionId, lang, on ) {
 			switch ( frame.type ) {
 				case 'subscribe.ready':
 					lastSeq = frame.lastSeq || 0;
-					await on.ready();
+					await on.ready( frame );
 					if ( wantsAudio ) {
 						socket.send( { type: 'subscribe.update', audio: true } );
+					}
+					if ( wantsBackground ) {
+						socket.send( { type: 'subscribe.update', background: true } );
 					}
 					break;
 				case 'subscribe.gap':
 					lastSeq = 0;
-					await on.ready();
+					await on.ready( {} );
 					break;
 				case 'transcript.sentence':
 					on.sentence( frame.sentence );
@@ -339,6 +497,21 @@ function subscribe( config, source, transcriptionId, lang, on ) {
 					break;
 				case 'transcript.voice':
 					on.voice?.( frame );
+					break;
+				case 'transcript.voiceStatus':
+					on.voiceStatus?.( frame );
+					break;
+				case 'translation.lines':
+					on.lines?.( frame );
+					break;
+				case 'transcript.background':
+					on.background?.( frame );
+					break;
+				case 'recording.backgroundParts':
+					on.backgroundParts?.( frame );
+					break;
+				case 'recording.media':
+					on.media?.( frame );
 					break;
 				case 'recording.state':
 					if ( [ 'ended', 'finalized' ].includes( frame.state ) ) {
@@ -357,6 +530,9 @@ function subscribe( config, source, transcriptionId, lang, on ) {
 			}
 			if ( frame.type === 'subscribe.update' && 'lang' in frame ) {
 				wantsLang = frame.lang || '';
+			}
+			if ( frame.type === 'subscribe.update' && 'background' in frame ) {
+				wantsBackground = Boolean( frame.background );
 			}
 			socket.send( frame );
 		},
@@ -411,4 +587,29 @@ function reconnecting( url, on ) {
 			}
 		},
 	};
+}
+
+/** Whether a stored track's name is the whole recording (`recording.media`, `subscribe.ready.sealed`). */
+function wholeRecording( kind ) {
+	return kind === 'delivery' || kind === 'delivery_mp3';
+}
+
+/**
+ * Where to play a `transcript.voice` clip: the storage link this browser can
+ * play (no credential, no work for the API), else the API's, else the clip
+ * itself; '' when the frame has none.
+ *
+ * @param {Object} config The widget's configuration.
+ * @param {Object} frame  The frame.
+ */
+export function voiceSource( config, frame ) {
+	const format = voiceFormat();
+	const direct = format === 'caf' ? frame.cafUrl : frame.oggUrl;
+	if ( direct ) {
+		return direct;
+	}
+	if ( frame.url ) {
+		return `${ config.api }${ frame.url }${ frame.url.includes( '?' ) ? '&' : '?' }format=${ format }`;
+	}
+	return frame.audio ? `data:audio/ogg;base64,${ frame.audio }` : '';
 }

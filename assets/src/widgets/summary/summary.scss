@@ -7,3 +7,14 @@
 :where(.vocalstack-summary__paragraph) {
 	line-height: 1.6;
 }
+
+:where(.vocalstack-summary__key-points-title) {
+	font-weight: 600;
+	margin-bottom: 0.25em;
+}
+
+:where(.vocalstack-summary__key-points) {
+	line-height: 1.6;
+	margin-top: 0;
+	padding-left: 1.25em;
+}

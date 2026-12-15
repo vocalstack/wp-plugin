@@ -189,9 +189,35 @@ final class AdminRoutes {
 		if ( ! preg_match( '/^[A-Za-z0-9_-]{1,64}$/', $transcription ) || ! isset( $types[ $format ] ) || ! $vs ) {
 			wp_die( esc_html__( 'This export is not available.', 'vocalstack' ), 400 );
 		}
+		if ( null !== $lang ) {
+			// VocalStack translates in the background and the export waits for it (up
+			// to 90 s, longer than this request may). Reading the transcript in the
+			// language starts that translation and says whether it is done.
+			try {
+				$read = $vs->transcriptions->transcript( $transcription, lang: $lang );
+				if ( ! empty( $read['translationPending'] ) ) {
+					self::translating( 10 );
+				}
+			} catch ( VocalStackException $e ) {
+				if ( 'translation_pending' === $e->errorCode() ) {
+					self::translating( self::retry_after( $e ) );
+				}
+				wp_die( esc_html( $e->getMessage() ), 502 );
+			} catch ( ConnectionException $e ) {
+				self::translating( 10 );
+			}
+		}
 		try {
 			$body = $vs->transcriptions->export( $transcription, $format, lang: $lang, speakerLabels: $speakers, timestamps: $timestamps, summary: $summary );
-		} catch ( VocalStackException | ConnectionException $e ) {
+		} catch ( VocalStackException $e ) {
+			if ( 'translation_pending' === $e->errorCode() ) {
+				self::translating( self::retry_after( $e ) );
+			}
+			wp_die( esc_html( $e->getMessage() ), 502 );
+		} catch ( ConnectionException $e ) {
+			if ( null !== $lang ) {
+				self::translating( 10 );
+			}
 			wp_die( esc_html( $e->getMessage() ), 502 );
 		}
 		nocache_headers();
@@ -199,6 +225,40 @@ final class AdminRoutes {
 		header( 'Content-Disposition: attachment; filename="' . ( '' !== $name ? $name : 'transcript' ) . '.' . $format . '"' );
 		header( 'Content-Length: ' . strlen( $body ) );
 		echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- A file download.
+		exit;
+	}
+
+	/**
+	 * Seconds VocalStack asked to wait before trying again, 5 to 60.
+	 *
+	 * @param VocalStackException $e The refusal.
+	 */
+	private static function retry_after( VocalStackException $e ): int {
+		$details = is_array( $e->details ) ? $e->details : array();
+		$seconds = is_numeric( $details['retryAfterS'] ?? null ) ? (float) $details['retryAfterS'] : ( $e->retryAfter() ?? 10.0 );
+		return (int) max( 5, min( 60, ceil( $seconds ) ) );
+	}
+
+	/**
+	 * A page that says the translation is still being made and asks for the
+	 * same export again in a few seconds, then ends the request.
+	 *
+	 * @param int $seconds When to ask again.
+	 */
+	private static function translating( int $seconds ): void {
+		$again = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+		nocache_headers();
+		status_header( 202 );
+		header( 'Content-Type: text/html; charset=utf-8' );
+		header( 'Refresh: ' . $seconds . ( '' !== $again ? '; url=' . $again : '' ) );
+		printf(
+			'<!DOCTYPE html><html><head><meta charset="utf-8"><title>%1$s</title></head><body style="font:15px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;max-width:36em;margin:4em auto;padding:0 1em"><h1 style="font-size:1.3em">%1$s</h1><p>%2$s</p><p><a href="%3$s">%4$s</a></p></body></html>',
+			esc_html__( 'Translating…', 'vocalstack' ),
+			/* translators: %d: seconds */
+			esc_html( sprintf( __( 'VocalStack is translating this transcript. The download starts by itself when it is ready; this page checks again in %d seconds.', 'vocalstack' ), $seconds ) ),
+			esc_url( $again ),
+			esc_html__( 'Check now', 'vocalstack' )
+		);
 		exit;
 	}
 }

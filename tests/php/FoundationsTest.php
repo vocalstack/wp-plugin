@@ -29,6 +29,7 @@ final class FoundationsTest extends \WP_UnitTestCase {
 					'method'  => $args['method'],
 					'url'     => $url,
 					'headers' => $args['headers'],
+					'body'    => $args['body'] ?? null,
 				);
 				return array(
 					'headers'  => array( 'content-type' => 'application/json' ),
@@ -65,6 +66,42 @@ final class FoundationsTest extends \WP_UnitTestCase {
 		$this->assertFalse( Proxy::allowed( 'GET', 'transcriptions/a/b/transcript' ) );
 		$this->assertTrue( Proxy::allowed( 'PUT', 'transcriptions/abc/appearances/2' ) );
 		$this->assertFalse( Proxy::allowed( 'PUT', 'recordings/abc/speakers/2' ) );
+		$this->assertTrue( Proxy::allowed( 'POST', 'transcriptions/archive' ) );
+		$this->assertTrue( Proxy::allowed( 'POST', 'transcriptions/purge' ) );
+		$this->assertTrue( Proxy::allowed( 'GET', 'support/tickets' ) );
+		$this->assertTrue( Proxy::allowed( 'POST', 'support/tickets/t_1/messages' ) );
+		$this->assertTrue( Proxy::allowed( 'POST', 'support/tickets/t_1/close' ) );
+		$this->assertTrue( Proxy::allowed( 'PATCH', 'speakers/sp_1' ) );
+		$this->assertTrue( Proxy::allowed( 'DELETE', 'speakers/sp_1' ) );
+		$this->assertTrue( Proxy::allowed( 'POST', 'speakers/sp_1/archive' ) );
+		$this->assertFalse( Proxy::allowed( 'POST', 'speakers/invites' ), 'Inviting someone to clone their voice asks for consent in VocalStack.' );
+		$this->assertFalse( Proxy::allowed( 'POST', 'speakers/sp_1/consent' ) );
+		$this->assertFalse( Proxy::allowed( 'DELETE', 'support/tickets/t_1' ) );
+	}
+
+	public function test_a_speaker_is_only_renamed_through_the_pass_through(): void {
+		$this->admin();
+		$request = new \WP_REST_Request( 'PATCH', '/vocalstack/v1/api/speakers/sp_1' );
+		$request->set_body( (string) wp_json_encode( array( 'name' => 'Ana', 'consent' => true, 'enabled' => true ) ) );
+		$request->set_header( 'content-type', 'application/json' );
+
+		rest_get_server()->dispatch( $request );
+
+		$this->assertSame( array( 'name' => 'Ana' ), json_decode( (string) $this->sent[0]['body'], true ), 'Consent to clone a voice is given in VocalStack.' );
+	}
+
+	public function test_a_bulk_archive_forgets_each_players_cached_answer(): void {
+		$this->admin();
+		set_transient( 'vocalstack_player_' . md5( 'tr_a' ), array( 'x' ), 60 );
+		set_transient( 'vocalstack_player_' . md5( 'tr_b' ), array( 'x' ), 60 );
+		$request = new \WP_REST_Request( 'POST', '/vocalstack/v1/api/transcriptions/archive' );
+		$request->set_body( (string) wp_json_encode( array( 'ids' => array( 'tr_a', 'tr_b' ) ) ) );
+		$request->set_header( 'content-type', 'application/json' );
+
+		rest_get_server()->dispatch( $request );
+
+		$this->assertFalse( get_transient( 'vocalstack_player_' . md5( 'tr_a' ) ) );
+		$this->assertFalse( get_transient( 'vocalstack_player_' . md5( 'tr_b' ) ) );
 	}
 
 	public function test_admins_reach_vocalstack_with_the_key(): void {

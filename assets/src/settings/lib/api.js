@@ -4,6 +4,9 @@
  */
 import apiFetch from '@wordpress/api-fetch';
 import { addQueryArgs } from '@wordpress/url';
+import { upgradeOf } from '../../shared/UpgradeOffer';
+
+export { upgradeOf };
 
 const clean = ( query ) =>
 	Object.fromEntries( Object.entries( query ?? {} ).filter( ( [ , v ] ) => v !== undefined && v !== null && v !== '' ) );
@@ -62,6 +65,25 @@ export function nameSpeaker( { transcriptionId, index }, name ) {
 	return vs( `transcriptions/${ seg( transcriptionId ) }/appearances/${ seg( index ) }`, { method: 'PUT', data: { name } } );
 }
 
+// Message → what VocalStack offered with it. Screens keep errors as the
+// message string; ErrorNotice looks the offer up by that string.
+const offers = new Map();
+
+/**
+ * What VocalStack offered with an error message errorMessage() returned.
+ *
+ * @param {string} message The message.
+ */
+export function upgradeFor( message ) {
+	if ( typeof message !== 'string' || ! message ) return null;
+	if ( offers.has( message ) ) return offers.get( message );
+	// A screen may have put a file's name before the message.
+	for ( const [ known, offer ] of offers ) {
+		if ( message.endsWith( `: ${ known }` ) ) return offer;
+	}
+	return null;
+}
+
 /**
  * A readable message from a failed call: VocalStack's own, else WordPress's.
  *
@@ -71,7 +93,12 @@ export function errorMessage( error ) {
 	if ( ! error ) return '';
 	const suggestions = error?.data?.details?.suggestions;
 	const base = error.message || error.code || String( error );
-	return suggestions?.length ? `${ base } (${ suggestions.join( ', ' ) })` : base;
+	const message = suggestions?.length ? `${ base } (${ suggestions.join( ', ' ) })` : base;
+	const upgrade = upgradeOf( error );
+	if ( upgrade ) {
+		offers.set( message, upgrade );
+	}
+	return message;
 }
 
 export { uuid };

@@ -549,6 +549,126 @@ final class LibraryTest extends \WP_UnitTestCase {
 		$this->assertSame( array(), $this->sent( 'POST /v1/transcriptions/tr_1/summarize' ), 'a page view never orders a summary' );
 	}
 
+	public function test_summary_shows_its_key_points(): void {
+		$this->http->on(
+			'GET',
+			'/v1/transcriptions/tr_kp/summary',
+			200,
+			array(
+				'state'     => 'ready',
+				'title'     => 'Budget meeting',
+				'summary'   => 'They agreed on a budget.',
+				'keyPoints' => array( ' The budget grows 5%. ', 'Hiring <waits> until March.', 42, '' ),
+			)
+		);
+
+		$this->assertSame( array( 'The budget grows 5%.', 'Hiring <waits> until March.' ), Library::summary( 'tr_kp' )['keyPoints'], 'trimmed, strings only' );
+		$html = FrontWidgets::shortcode(
+			'summary',
+			array(
+				'source' => 'transcription',
+				'id'     => 'tr_kp',
+			)
+		);
+		$this->assertStringContainsString( 'vocalstack-summary__key-points', $html );
+		$this->assertStringContainsString( 'The budget grows 5%.', $html );
+		$this->assertStringContainsString( 'Hiring &lt;waits&gt; until March.', $html, 'escaped' );
+	}
+
+	public function test_a_summary_without_key_points_shows_no_list(): void {
+		$this->http->on(
+			'GET',
+			'/v1/transcriptions/tr_short/summary',
+			200,
+			array(
+				'state'   => 'ready',
+				'summary' => 'A short one.',
+			)
+		);
+		$this->assertSame( array(), Library::summary( 'tr_short' )['keyPoints'] );
+		$this->assertStringNotContainsString(
+			'key-points',
+			FrontWidgets::shortcode(
+				'summary',
+				array(
+					'source' => 'transcription',
+					'id'     => 'tr_short',
+				)
+			)
+		);
+	}
+
+	public function test_search_passes_where_the_words_are_and_the_words_no_line_holds(): void {
+		$this->http->on(
+			'GET',
+			'/v1/search',
+			200,
+			array(
+				'hits'        => array( array( 'matches' => array( array( 19, 25 ), array( 'x', 3 ), array( 30, 99 ) ) ) + $this->hit( '  We unplugged the server.' ) ),
+				'absentWords' => array( 'zebra' ),
+			)
+		);
+
+		$data = $this->call(
+			'widgets/search',
+			array(
+				'ticket' => $this->ticket( 'search', array( 'tag' => 'published' ) ),
+				'q'      => 'server zebra',
+			)
+		)->get_data();
+
+		$hit = $data['hits'][0];
+		$this->assertSame( 'We unplugged the server.', $hit['text'] );
+		$this->assertSame( array( array( 17, 23 ) ), $hit['matches'], 'moved for the two spaces trimmed; malformed and out-of-text pairs dropped' );
+		$this->assertSame( 'server', mb_substr( $hit['text'], $hit['matches'][0][0], 6 ) );
+		$this->assertSame( array( 'zebra' ), $data['absentWords'] );
+	}
+
+	public function test_matches_count_utf16_units(): void {
+		// An emoji is two UTF-16 units and "é" one: offsets are JavaScript string indexes.
+		$text = "\u{1F600}\u{00E9}abc";
+		$this->assertSame( array( array( 3, 6 ) ), Library::matches( array( array( 3, 6 ) ), $text, $text ) );
+		$this->assertSame( array( array( 3, 6 ) ), Library::matches( array( array( 4, 7 ) ), ' ' . $text, $text ), 'moved for a leading space' );
+		$this->assertSame( array(), Library::matches( array( array( 6, 9 ) ), $text, $text ), 'past the end of the text' );
+	}
+
+	public function test_a_download_still_being_translated_says_when_to_come_back_without_waiting(): void {
+		$this->http->on(
+			'GET',
+			'/v1/transcriptions/tr_tp/export',
+			503,
+			array(
+				'code'      => 'translation_pending',
+				'message'   => 'The translation is not ready yet.',
+				'retryable' => true,
+				'data'      => array(
+					'details' => array(
+						'retryAfterS' => 20,
+						'lang'        => 'es',
+					),
+				),
+			),
+			array( 'retry-after' => '20' )
+		);
+		$widget = Widgets::options(
+			'download',
+			array(
+				'source'  => 'transcription',
+				'id'      => 'tr_tp',
+				'formats' => 'txt',
+			)
+		);
+
+		$started = microtime( true );
+		$error   = Library::file( $widget, 'txt' );
+		$this->assertLessThan( 5, microtime( true ) - $started, 'nothing sleeps through the Retry-After inside the request' );
+		$this->assertWPError( $error );
+		$this->assertSame( 'vocalstack_translation_pending', $error->get_error_code() );
+		$this->assertSame( 503, $error->get_error_data()['status'] );
+		$this->assertSame( 20, $error->get_error_data()['retryAfterS'] );
+		$this->assertCount( 1, $this->sent( 'GET /v1/transcriptions/tr_tp/export' ) );
+	}
+
 	public function test_search_and_playlist_render_nothing_for_visitors_without_a_tag(): void {
 		$this->assertSame( '', FrontWidgets::shortcode( 'search', array() ) );
 		$this->assertSame( '', FrontWidgets::shortcode( 'playlist', array() ) );

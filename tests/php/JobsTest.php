@@ -177,6 +177,87 @@ final class JobsTest extends TestCase {
 		$this->assertSame( 'Out of credit', Media::data( $id )['error'] );
 	}
 
+	public function test_a_plan_limit_refusal_carries_vocalstacks_upgrade_offer_to_managers_only(): void {
+		$details = array(
+			'metric'   => 'max_file_bytes',
+			'limit'    => 2000000000,
+			'planName' => 'Starter',
+			'upgrade'  => array(
+				'plan'  => 'pro',
+				'name'  => 'Pro',
+				'limit' => 5000000000,
+				'url'   => 'https://app.vocalstack.com/billing?open=premium',
+			),
+			'secret'   => 'not for the browser',
+		);
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->vs->fail = new TranscriberError( 'File too large for your plan.', 'payload_too_large', 413, $details );
+		$result         = Jobs::start( $this->audio() );
+		$this->assertWPError( $result );
+		$data = $result->get_error_data();
+		$this->assertSame( 400, $data['status'] );
+		$this->assertSame( 'Pro', $data['details']['upgrade']['name'] );
+		$this->assertSame( 'https://app.vocalstack.com/billing?open=premium', $data['details']['upgrade']['url'] );
+		$this->assertSame( 'max_file_bytes', $data['details']['metric'] );
+		$this->assertSame( 'Starter', $data['details']['planName'] );
+		$this->assertArrayNotHasKey( 'secret', $data['details'] );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'author' ) ) );
+		$this->vs->fail = new TranscriberError( 'File too large for your plan.', 'payload_too_large', 413, $details );
+		$result         = Jobs::start( $this->audio() );
+		$this->assertArrayNotHasKey( 'details', $result->get_error_data(), 'Only those who manage VocalStack are offered a plan.' );
+	}
+
+	public function test_an_upgrade_link_that_is_not_https_is_dropped(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertSame(
+			array(),
+			TranscriberError::visible(
+				array(
+					'upgrade' => array(
+						'name' => 'Pro',
+						'url'  => 'javascript:alert(1)',
+					),
+				)
+			)
+		);
+	}
+
+	public function test_new_transcriptions_are_translated_into_the_sites_languages(): void {
+		Settings::update( array( 'translate' => array( 'es', 'fr', 'es', 'bad code', 'de' ) ) );
+		$this->assertSame( array( 'es', 'fr', 'de' ), Settings::get( 'translate' ) );
+		Jobs::start( $this->audio() );
+		$this->assertSame( array( 'es', 'fr', 'de' ), $this->vs->calls[0][1]['settings']['translate'] );
+	}
+
+	public function test_without_translate_languages_the_field_is_not_sent(): void {
+		Jobs::start( $this->audio() );
+		$this->assertArrayNotHasKey( 'translate', $this->vs->calls[0][1]['settings'], 'VocalStack before contract 2.7 refuses the field.' );
+	}
+
+	public function test_translate_keeps_at_most_ten_languages_and_leaves_out_the_spoken_one(): void {
+		Settings::update(
+			array(
+				'language'  => 'en',
+				'translate' => array( 'en', 'es', 'fr', 'de', 'it', 'pt', 'nl', 'ro', 'pl', 'sv', 'tr', 'uk' ),
+			)
+		);
+		$this->assertCount( 10, Settings::get( 'translate' ) );
+		$this->assertNotContains( 'en', Settings::transcription()['translate'] );
+		$this->assertCount( 9, Settings::transcription()['translate'] );
+	}
+
+	public function test_live_recordings_end_after_the_sites_silence_limit(): void {
+		$this->assertSame( array( 'maxSilenceS' => 600 ), Settings::live(), 'Ten minutes by default, not VocalStack’s hour.' );
+		Settings::update( array( 'max_silence' => '12' ) );
+		$this->assertSame( 720, Settings::live()['maxSilenceS'] );
+		Settings::update( array( 'max_silence' => 999 ) );
+		$this->assertSame( 3600, Settings::live()['maxSilenceS'] );
+		Settings::update( array( 'max_silence' => 0 ) );
+		$this->assertSame( 60, Settings::live()['maxSilenceS'] );
+	}
+
 	public function test_refresh_follows_progress_then_saves_the_transcript(): void {
 		$id = $this->audio();
 		Jobs::start( $id );

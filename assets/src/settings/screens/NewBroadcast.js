@@ -8,6 +8,8 @@ import { languageOptions, SPEAKER_OPTIONS, useLanguages } from '../lib/account';
 import { errorMessage, vs } from '../lib/api';
 import { slugify } from '../lib/format';
 import { ErrorNotice } from '../components/ui';
+import ListeningLanguages from '../components/ListeningLanguages';
+import { canTranslate } from '../lib/defaults';
 
 export const CODE_MIN = 6;
 
@@ -35,6 +37,44 @@ export function BroadcastFields( { values, onChange, creating = false } ) {
 				<SelectControl label={ __( 'Spoken language', 'vocalstack' ) } value={ values.language } options={ languageOptions( languages ) } onChange={ set( 'language' ) } __nextHasNoMarginBottom />
 				<SelectControl label={ __( 'Speaker labels', 'vocalstack' ) } value={ values.speakers } options={ SPEAKER_OPTIONS } onChange={ set( 'speakers' ) } __nextHasNoMarginBottom />
 			</div>
+			<div className="vsa-grid-2">
+				<SelectControl
+					label={ __( 'Spoken translations start', 'vocalstack' ) }
+					value={ values.timing ?? 'phrase' }
+					options={ [
+						{ value: 'phrase', label: __( 'At each pause in a sentence (sooner)', 'vocalstack' ) },
+						{ value: 'sentence', label: __( 'When each sentence ends (smoother)', 'vocalstack' ) },
+					] }
+					onChange={ set( 'timing' ) }
+					__nextHasNoMarginBottom
+				/>
+				<SelectControl
+					label={ __( 'Under spoken translations', 'vocalstack' ) }
+					value={ values.background ?? 'keep' }
+					options={ [
+						{ value: 'keep', label: __( 'Keep the music and room sound', 'vocalstack' ) },
+						{ value: 'remove', label: __( 'Voices only', 'vocalstack' ) },
+					] }
+					onChange={ set( 'background' ) }
+					help={ __( 'Where each listener’s player starts; they can change it.', 'vocalstack' ) }
+					__nextHasNoMarginBottom
+				/>
+			</div>
+			{ canTranslate() && (
+			<fieldset className="vsa-fieldset">
+				<legend>{ __( 'Translate into', 'vocalstack' ) }</legend>
+				<p className="vsa-muted">{ __( 'Lines are written in these languages as they are said, so listeners who pick one see it at once. Billed to your VocalStack account; at most 10.', 'vocalstack' ) }</p>
+				<ListeningLanguages
+					value={ values.translate ?? [] }
+					onChange={ ( translate ) => onChange( { ...values, translate, translateTouched: true } ) }
+					languages={ languages }
+					max={ 10 }
+					voices={ false }
+					label={ __( 'Translate into', 'vocalstack' ) }
+					empty={ __( 'None: lines are translated when a listener picks a language.', 'vocalstack' ) }
+				/>
+			</fieldset>
+			) }
 			<RadioControl
 				label={ __( 'Who can follow it', 'vocalstack' ) }
 				selected={ values.access }
@@ -68,8 +108,21 @@ export function broadcastBody( values, { creating = false } = {} ) {
 		name: values.name.trim(),
 		code: values.code,
 		access: values.access,
-		settings: { spokenLanguage: values.language || null, speakerLabels: values.speakers },
+		settings: {
+			spokenLanguage: values.language || null,
+			speakerLabels: values.speakers,
+			...( values.timing ? { translationTiming: values.timing } : {} ),
+			...( values.background ? { backgroundSound: values.background } : {} ),
+		},
 	};
+	// Sent only when it says something, and only to an API that knows it (it refuses settings it
+	// doesn't). A new broadcast sends its languages; an edit sends a changed list, [] to clear one.
+	const translate = ( values.translate ?? [] ).filter( ( code ) => code !== values.language );
+	const was = values.translateWas ?? [];
+	const changed = translate.length !== was.length || translate.some( ( code, i ) => code !== was[ i ] );
+	if ( canTranslate() && ( creating ? translate.length > 0 : values.translateTouched && changed ) ) {
+		body.settings.translate = translate;
+	}
 	if ( values.access === 'private' && values.password ) body.password = values.password;
 	if ( creating && ! body.code ) delete body.code;
 	return body;

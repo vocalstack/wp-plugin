@@ -4,7 +4,7 @@ Tags: transcription, captions, podcast, speech to text, subtitles
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 0.6.0
+Stable tag: 0.7.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -52,6 +52,9 @@ What is sent, and when:
 * Playlist, Summary, Transcript download and Clip widgets: your server asks VocalStack for the tag's transcriptions, a transcription's summary, its transcript as a file, or its transcript and an audio address; a clip's audio is loaded from VocalStack by the visitor's browser. Nothing about the visitor is sent.
 * Admin screens (Transcriptions, Broadcasts): your administrators' actions are sent to VocalStack through your server: listing, searching, creating, renaming, tagging, correcting, translating, summarising, sharing, exporting, archiving and deleting transcriptions and broadcasts, and rendering spoken translations.
 * Connecting or testing your key, opening the VocalStack page, and the Remaining and Usage cards: the key's name, its workspace (name and icon), plan, balance and what the account spent per day are read. The workspace's icon is an image your administrators' browsers load from VocalStack.
+* VocalStack's public API description (`/v1/openapi.json`) is read at most twice a day, with no account data, to learn which transcription settings the API accepts.
+* Support screen: what an administrator writes to VocalStack support (subject and message), with the plugin's name and version, the first 64 characters of their browser's user agent and the admin language, so support knows where it came from. Answers are read from VocalStack.
+* Speakers screen: renaming, archiving, restoring and deleting the people your workspace saved in VocalStack.
 * One-click Connect: when an administrator presses Connect VocalStack or Change, their browser opens [VocalStack's dashboard](https://app.vocalstack.com/) with your site's name and the address to come back to. After they approve, your server exchanges the code VocalStack sent back for an API key. Disconnect asks VocalStack to revoke that key.
 
 Transcription is billed to your VocalStack account ([pricing](https://vocalstack.com/pricing/)); the Widgets section of the VocalStack settings limits how much visitors can use. VocalStack [Terms of Service](https://vocalstack.com/terms/) and [Privacy Policy](https://vocalstack.com/privacy/).
@@ -94,6 +97,25 @@ In Settings, press Change next to the workspace and pick another one in VocalSta
 One-click Connect needs a site served over https (or a local site on localhost). On a plain http site, paste an API key.
 
 == Changelog ==
+
+= 0.7.0 =
+* When VocalStack refuses something because of your plan (a file too large, a recording too long, too many at once, out of credit), the message names the plan that allows more and links to it.
+* Live recordings warn before they end: a countdown in the last ten minutes before the time limit (with a link to a bigger plan, which extends a recording already running), and a warning a minute before a recording with nothing said is ended. Recordings from a microphone or a browser tab started from this site now end after 10 minutes without speech (Settings → Transcription; VocalStack's own default is an hour, billed throughout), and say why they ended. Streams VocalStack pulls keep VocalStack's hour.
+* Translate into: choose up to 10 languages new transcriptions and broadcasts are translated into as they are transcribed (Settings → Transcription, New transcription, a broadcast's settings, a transcription's Settings tab). Nothing is sent until you choose languages, and only once VocalStack's API offers it (the plugin checks).
+* Broadcasts: when spoken translations start (at each pause, or at the end of each sentence) and whether listeners hear the music and room sound under them.
+* Player: spoken translations of a live broadcast start sooner and are read piece by piece; the music and room sound play under them (a Background sound button turns it off); clicking a line asks for its voice first; translated lines appear as they are made; when a broadcast ends, the finished recording takes over the player.
+* Summary widget and a transcription's Summary tab show the key points VocalStack writes for recordings over five minutes.
+* Search widget highlights the words found and says which searched words no line holds.
+* New transcription from a podcast feed or a playlist lists its recordings to tick, with Load more (VocalStack lists them 10 at a time).
+* Language pickers start on the language you last transcribed in.
+* Speakers: rename, archive, restore and delete the people your workspace saved.
+* Support: write to VocalStack support and read the answers from the VocalStack page; the Support tab counts new answers.
+* Archive, restore and delete of many transcriptions at once use VocalStack's bulk calls.
+* Fixed: the Record widget could not start a recording (it sent a setting VocalStack no longer takes).
+* Fixed: exporting a transcript in another language failed with "could not reach VocalStack" when the translation took longer than 30 seconds; it now waits for the translation and then downloads.
+* Fixed: a request waiting on VocalStack no longer sleeps up to a minute on a busy answer.
+* Players say when the browser can't play a recording (Safari before iOS 17).
+* Built on the VocalStack PHP SDK 3.2.
 
 = 0.6.0 =
 * Metadata and tags from your content: Settings → Transcription → Metadata and tags maps each Media Library file, and the post it is attached to, onto its transcription's VocalStack metadata (recorded, location, event, description, external id, external link, episode, license, and your own fields from any custom field or a fixed text) and its tags (the terms of the taxonomies you pick). They go with each new transcription and again when the file or its post is saved with changed values; a value cleared on the site is cleared in VocalStack, and tags or fields set in VocalStack itself are left alone. The external id is the file's ID unless you change it; a transcription made again takes it over from the earlier one, and an id another transcription already has is reported on the edit screen instead of stopping the transcription.

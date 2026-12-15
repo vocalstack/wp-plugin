@@ -21,6 +21,13 @@ final class Settings {
 	const DEFAULT_API_URL       = 'https://api.vocalstack.com';
 	const DEFAULT_DASHBOARD_URL = 'https://app.vocalstack.com';
 
+	/** Most languages a transcription is translated into as it is made (VocalStack's cap). */
+	const MAX_TRANSLATE = 10;
+	/** Minutes with nothing said before a live recording ends, by default. */
+	const DEFAULT_MAX_SILENCE = 10;
+	/** The longest silence limit VocalStack accepts, in minutes. */
+	const MAX_SILENCE_LIMIT = 60;
+
 	/**
 	 * Every setting with its default.
 	 *
@@ -39,6 +46,14 @@ final class Settings {
 	 * - `metadata_custom`: `[{ key, source }]`, the workspace's own fields.
 	 * - `tag_taxonomies`: taxonomies whose terms (on the file and on the post it
 	 *   is attached to) become the transcription's tags.
+	 * - `translate`: languages every new transcription is translated into as it
+	 *   is transcribed (VocalStack's `settings.translate`, at most 10), so
+	 *   readers switch to them at once. Billed to the account.
+	 * - `max_silence`: minutes with nothing said after which VocalStack ends a
+	 *   live recording this site captures in a browser (microphone or tab: the
+	 *   one someone forgets to stop; VocalStack's own default is an hour, billed
+	 *   throughout). Pulled streams keep VocalStack's hour, as music or an
+	 *   intermission counts as silence.
 	 *
 	 * @return array{language: string, auto: string, speakers: string, captions: bool, languages: list<string>, summary: bool}
 	 */
@@ -54,6 +69,8 @@ final class Settings {
 			'metadata'        => Metadata::default_map(),
 			'metadata_custom' => array(),
 			'tag_taxonomies'  => array(),
+			'translate'       => array(),
+			'max_silence'     => self::DEFAULT_MAX_SILENCE,
 		);
 	}
 
@@ -73,7 +90,23 @@ final class Settings {
 		if ( '' !== $language ) {
 			$settings['spokenLanguage'] = $language;
 		}
+		// Sent only when chosen, and only to an API that knows it (it refuses unknown settings).
+		$translate = array_values( array_diff( (array) self::get( 'translate' ), array( $language ) ) );
+		if ( $translate && Capabilities::translate() ) {
+			$settings['translate'] = $translate;
+		}
 		return $settings;
+	}
+
+	/**
+	 * What a live recording this site starts adds to transcription(): when it
+	 * ends for silence.
+	 *
+	 * @return array{maxSilenceS: int}
+	 */
+	public static function live(): array {
+		$minutes = (int) self::get( 'max_silence' );
+		return array( 'maxSilenceS' => 60 * max( 1, min( self::MAX_SILENCE_LIMIT, $minutes ) ) );
 	}
 
 	/**
@@ -147,6 +180,12 @@ final class Settings {
 		}
 		if ( isset( $input['tag_taxonomies'] ) && is_array( $input['tag_taxonomies'] ) ) {
 			$next['tag_taxonomies'] = array_values( array_unique( array_filter( array_map( 'strval', $input['tag_taxonomies'] ), fn( $t ) => (bool) preg_match( '/^[a-z0-9_-]{1,32}$/', $t ) ) ) );
+		}
+		if ( isset( $input['translate'] ) && is_array( $input['translate'] ) ) {
+			$next['translate'] = array_slice( array_values( array_unique( array_filter( array_map( 'strval', $input['translate'] ), fn( $c ) => (bool) preg_match( '/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/', $c ) ) ) ), 0, self::MAX_TRANSLATE );
+		}
+		if ( isset( $input['max_silence'] ) && is_numeric( $input['max_silence'] ) ) {
+			$next['max_silence'] = max( 1, min( self::MAX_SILENCE_LIMIT, (int) $input['max_silence'] ) );
 		}
 		if ( isset( $input['languages'] ) && is_array( $input['languages'] ) ) {
 			$next['languages'] = array_values( array_unique( array_filter( array_map( 'strval', $input['languages'] ), fn( $c ) => (bool) preg_match( '/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/', $c ) ) ) );

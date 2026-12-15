@@ -5,6 +5,7 @@
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { api, boot, clock, part, status } from '../shared/dom';
 import { openPlayer } from '../shared/stage';
+import { highlight } from './highlight';
 import './search.scss';
 
 boot( 'search', ( root, config ) => {
@@ -39,7 +40,7 @@ boot( 'search', ( root, config ) => {
 				where.textContent = [ hit.title, clock( hit.start ) ].filter( Boolean ).join( ' · ' );
 				const text = document.createElement( 'span' );
 				text.className = 'vocalstack-search__text';
-				text.textContent = hit.text;
+				highlight( text, hit.text, hit.matches );
 				button.append( where, text );
 				button.addEventListener( 'click', () => open( hit, button ) );
 				item.append( button );
@@ -58,17 +59,17 @@ boot( 'search', ( root, config ) => {
 		const mine = ++asked;
 		status( line, __( 'Searching…', 'vocalstack' ) );
 		try {
-			const { hits = [] } = await api( config, 'widgets/search', { params: { ticket: config.ticket, q } } );
+			const { hits = [], absentWords = [] } = await api( config, 'widgets/search', { params: { ticket: config.ticket, q } } );
 			if ( mine !== asked ) {
 				return;
 			}
 			show( hits );
-			status(
-				line,
-				hits.length
-					? /* translators: %d: number of results */ sprintf( _n( '%d result. Choose one to hear it.', '%d results. Choose one to hear it.', hits.length, 'vocalstack' ), hits.length )
-					: __( 'Nothing was found.', 'vocalstack' )
-			);
+			const found = hits.length
+				? /* translators: %d: number of results */ sprintf( _n( '%d result. Choose one to hear it.', '%d results. Choose one to hear it.', hits.length, 'vocalstack' ), hits.length )
+				: __( 'Nothing was found.', 'vocalstack' );
+			// The words no line holds: a misspelling, or a name never said.
+			const absent = absentWords.length ? ' ' + sprintf( /* translators: %s: words, comma separated */ __( 'No line mentions: %s.', 'vocalstack' ), absentWords.join( ', ' ) ) : '';
+			status( line, found + absent );
 		} catch ( error ) {
 			if ( mine === asked ) {
 				show( [] );

@@ -59,6 +59,9 @@ $vocalstack_source = (string) $args['options']['source'];
 				</select>
 			</label>
 			<button type="button" class="vocalstack-button vocalstack-player__speak" data-part="speak" aria-pressed="false" hidden><?php esc_html_e( 'Play', 'vocalstack' ); ?></button>
+			<?php if ( 'broadcast' === $vocalstack_source ) : ?>
+				<button type="button" class="vocalstack-button vocalstack-player__background" data-part="background" aria-pressed="true" hidden><?php esc_html_e( 'Background sound', 'vocalstack' ); ?></button>
+			<?php endif; ?>
 			<span class="vocalstack-player__language-status" data-part="language-status" role="status"></span>
 		</div>
 	<?php endif; ?>

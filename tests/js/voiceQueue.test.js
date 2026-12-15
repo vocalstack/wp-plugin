@@ -1,0 +1,99 @@
+/**
+ * A live spoken translation arriving in pieces (`transcript.voice` `part`,
+ * `parts`, `more`): played in part order, a line's rest waited for, a late
+ * extra part played once, nothing twice.
+ */
+import VoiceQueue, { HOLD_MS } from '../../assets/src/widgets/shared/voice-queue';
+
+class FakeAudio {
+	constructor() {
+		this.on = {};
+		this.src = '';
+		this.played = [];
+	}
+	addEventListener( type, fn ) {
+		this.on[ type ] = fn;
+	}
+	play() {
+		FakeAudio.log.push( this.src );
+		return Promise.resolve();
+	}
+	pause() {}
+	removeAttribute() {
+		this.src = '';
+	}
+	end() {
+		this.on.ended?.();
+	}
+}
+FakeAudio.log = [];
+
+let queue;
+const clip = ( id, part = 0, more = false ) => ( { id, part, more, src: `s${ id }p${ part }` } );
+const heard = () => FakeAudio.log.filter( ( src ) => src );
+
+beforeEach( () => {
+	jest.useFakeTimers();
+	FakeAudio.log = [];
+	window.Audio = FakeAudio;
+	queue = new VoiceQueue();
+	queue.live();
+	queue.resume(); // Live, nothing yet: the first clip to arrive plays.
+} );
+
+afterEach( () => jest.useRealTimers() );
+
+describe( 'VoiceQueue live pieces', () => {
+	it( 'plays the pieces of a line in part order', () => {
+		queue.push( clip( 1, 0, true ) );
+		queue.push( clip( 1, 2 ) );
+		queue.push( clip( 1, 1, true ) );
+		queue.el.end();
+		queue.el.end();
+		expect( heard() ).toEqual( [ 's1p0', 's1p1', 's1p2' ] );
+	} );
+
+	it( 'waits for the rest of a line before reading a newer one', () => {
+		queue.push( clip( 1, 0, true ) );
+		queue.push( clip( 2, 0 ) );
+		queue.el.end(); // s1p0 finished; s1p1 is still to come.
+		expect( heard() ).toEqual( [ 's1p0' ] );
+		queue.push( clip( 1, 1 ) );
+		queue.el.end();
+		expect( heard() ).toEqual( [ 's1p0', 's1p1', 's2p0' ] );
+	} );
+
+	it( 'reads on when voiceStatus done closes the line', () => {
+		queue.push( clip( 1, 0, true ) );
+		queue.push( clip( 2, 0 ) );
+		queue.el.end();
+		queue.close( 1 );
+		expect( heard() ).toEqual( [ 's1p0', 's2p0' ] );
+	} );
+
+	it( 'reads on after a while when the rest never comes', () => {
+		queue.push( clip( 1, 0, true ) );
+		queue.push( clip( 2, 0 ) );
+		queue.el.end();
+		jest.advanceTimersByTime( HOLD_MS + 10 );
+		expect( heard() ).toEqual( [ 's1p0', 's2p0' ] );
+	} );
+
+	it( 'plays a late extra part of a heard line once, next, without the line again', () => {
+		queue.push( clip( 1, 0 ) );
+		queue.push( clip( 2, 0 ) );
+		queue.push( clip( 3, 0 ) );
+		queue.el.end(); // Now on line 2.
+		queue.push( clip( 1, 1 ) ); // Words a correction joined to line 1.
+		queue.el.end();
+		queue.el.end();
+		expect( heard() ).toEqual( [ 's1p0', 's2p0', 's1p1', 's3p0' ] );
+	} );
+
+	it( 'never queues the same piece twice', () => {
+		expect( queue.push( clip( 1, 0 ) ) ).toBe( true );
+		expect( queue.push( clip( 1, 0 ) ) ).toBe( false );
+		expect( queue.has( 1 ) ).toBe( true );
+		expect( queue.has( 2 ) ).toBe( false );
+	} );
+} );
