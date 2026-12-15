@@ -4,6 +4,20 @@
  */
 import { mountVideo, YouTubeMedia } from '../../assets/src/widgets/player/video';
 
+// A video element the browser reads at once (mountVideo waits for its metadata).
+const readable = () => {
+	const created = document.createElement.bind( document );
+	return jest.spyOn( document, 'createElement' ).mockImplementation( ( tag ) => {
+		const el = created( tag );
+		if ( tag === 'video' ) {
+			setTimeout( () => el.dispatchEvent( new window.Event( 'loadedmetadata' ) ), 0 );
+		}
+		return el;
+	} );
+};
+
+afterEach( () => jest.restoreAllMocks() );
+
 const audioEl = () => {
 	document.body.innerHTML = '<div id="r"><audio class="vocalstack-player__media" data-part="media"></audio></div>';
 	return document.querySelector( 'audio' );
@@ -12,6 +26,7 @@ const audioEl = () => {
 describe( 'mountVideo with a file', () => {
 	it( 'puts a video in place of the audio', async () => {
 		window.HTMLMediaElement.prototype.canPlayType = () => 'maybe';
+		readable();
 		const audio = audioEl();
 		const shown = await mountVideo( audio, { kind: 'file', url: 'https://api.example/v.mp4', mime: 'video/mp4', offset: 0 } );
 		expect( shown.element.tagName ).toBe( 'VIDEO' );
@@ -30,6 +45,7 @@ describe( 'mountVideo with a file', () => {
 
 	it( 'counts the transcript from where it was transcribed', async () => {
 		window.HTMLMediaElement.prototype.canPlayType = () => 'maybe';
+		readable();
 		const shown = await mountVideo( audioEl(), { kind: 'file', url: 'https://api.example/v.mp4', mime: 'video/mp4', offset: 60 } );
 		const video = shown.element;
 		Object.defineProperty( video, 'currentTime', { value: 75, writable: true } );
@@ -59,6 +75,7 @@ describe( 'YouTubeMedia', () => {
 		jest.useFakeTimers();
 		const player = fake();
 		const wrap = document.createElement( 'div' );
+		document.body.appendChild( wrap ); // On the page: a player taken off it stops.
 		const media = new YouTubeMedia( wrap, player, 30 );
 		const heard = [];
 		[ 'play', 'pause', 'ended', 'seeked', 'timeupdate' ].forEach( ( t ) => media.addEventListener( t, () => heard.push( t ) ) );

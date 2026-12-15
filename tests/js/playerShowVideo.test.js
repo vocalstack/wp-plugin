@@ -44,9 +44,8 @@ test( 'shows the YouTube video and the transcript follows it', async () => {
 	dom.api.mockResolvedValue( source );
 	const root = page();
 	init( root, { source: 'transcription', video: true, ticket: 'k', api: 'https://api.example' } );
-	await tick();
-	await tick();
-	await tick();
+	// The player is kept once YouTube has had a moment to refuse embedding.
+	await new Promise( ( r ) => setTimeout( r, 1800 ) );
 	expect( root.querySelector( '.vocalstack-player__video--youtube' ) ).not.toBeNull();
 	expect( globalThis.__linked?.constructor.name ).toBe( 'YouTubeMedia' );
 	expect( root.querySelector( 'audio' ).getAttribute( 'src' ) ).toBeNull();

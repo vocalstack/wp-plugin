@@ -163,6 +163,11 @@ final class Widgets {
 					'default' => 0,
 					'type'    => 'int',
 				),
+				// A result with a video plays as video (as the Player's option).
+				'video'       => array(
+					'default' => true,
+					'type'    => 'bool',
+				),
 			),
 			// The transcriptions that carry one tag, each playable in place.
 			'playlist' => array(
@@ -177,6 +182,11 @@ final class Widgets {
 				'limit'      => array(
 					'default' => 0,
 					'type'    => 'int',
+				),
+				// An item with a video plays as video (as the Player's option).
+				'video'      => array(
+					'default' => true,
+					'type'    => 'bool',
 				),
 				'transcript' => array(
 					'default' => true,

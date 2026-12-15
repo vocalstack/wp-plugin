@@ -496,6 +496,7 @@ final class Library {
 				'id'         => $id,
 				// Signed into the player's ticket: it plays only while the transcription carries the tag.
 				'tag'        => $tag,
+				'video'      => $widget['video'] ?? true,
 				'transcript' => $widget['transcript'] ?? true,
 				'timestamps' => $widget['timestamps'] ?? true,
 				'speakers'   => $widget['speakers'] ?? true,

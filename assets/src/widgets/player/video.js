@@ -17,6 +17,8 @@
 const YOUTUBE_API = 'https://www.youtube.com/iframe_api';
 const YOUTUBE_HOST = 'https://www.youtube-nocookie.com';
 const LOAD_MS = 10000;
+// YouTube says a video may not be embedded just after its player is ready.
+const REFUSAL_MS = 1500;
 const TICK_MS = 250;
 
 let youtube = null;
@@ -160,6 +162,19 @@ export class YouTubeMedia extends Wrapped {
 		this.player.pauseVideo();
 	}
 
+	/** The player left the page (a Search or Playlist widget opened another): stop it and everything following it. */
+	gone() {
+		clearInterval( this.timer );
+		this.timer = 0;
+		try {
+			this.player.destroy?.();
+		} catch {}
+		if ( ! this.isPaused ) {
+			this.isPaused = true;
+			this.emit( 'pause' );
+		}
+	}
+
 	/**
 	 * YouTube's `onStateChange`: 1 playing, 2 paused, 0 ended (3 buffering, 5 cued: no change).
 	 *
@@ -172,7 +187,13 @@ export class YouTubeMedia extends Wrapped {
 			this.emit( 'play' );
 			this.emit( 'playing' );
 			clearInterval( this.timer );
-			this.timer = setInterval( () => this.emit( 'timeupdate' ), TICK_MS );
+			this.timer = setInterval( () => {
+				if ( ! this.el.isConnected ) {
+					this.gone();
+					return;
+				}
+				this.emit( 'timeupdate' );
+			}, TICK_MS );
 		} else if ( state === 2 || state === 0 ) {
 			this.isPaused = true;
 			this.isEnded = state === 0;
@@ -205,6 +226,18 @@ export async function mountVideo( audio, video, { start = 0 } = {} ) {
 		el.preload = 'metadata';
 		el.dataset.part = 'media';
 		el.src = video.url;
+		// Shown only once the browser has read it: a video it can't play (an HLS
+		// recording outside Safari, a codec it lacks) keeps the audio instead.
+		const readable = await new Promise( ( resolve ) => {
+			el.addEventListener( 'loadedmetadata', () => resolve( true ), { once: true } );
+			el.addEventListener( 'error', () => resolve( false ), { once: true } );
+			setTimeout( () => resolve( false ), LOAD_MS );
+		} );
+		if ( ! readable ) {
+			el.removeAttribute( 'src' );
+			el.load?.();
+			return null;
+		}
 		audio.replaceWith( el );
 		return { media: offset ? new ShiftedVideo( el, offset ) : el, element: el };
 	}
@@ -225,17 +258,21 @@ export async function mountVideo( audio, video, { start = 0 } = {} ) {
 					events: {
 						onReady: () => {
 							media = new YouTubeMedia( wrap, player, offset );
-							resolve();
+							setTimeout( resolve, REFUSAL_MS );
 						},
 						onStateChange: ( event ) => media?.state( event.data ),
+						// Embedding refused (101, 150) or the video gone: the audio plays instead.
 						onError: () => reject( new Error( 'unavailable' ) ),
 					},
 				} );
-				setTimeout( () => reject( new Error( 'timeout' ) ), LOAD_MS );
+				setTimeout( () => reject( new Error( 'timeout' ) ), LOAD_MS + REFUSAL_MS );
 			} );
 			audio.hidden = true;
 			return { media, element: wrap };
 		} catch {
+			try {
+				window.YT?.get?.( holder.id )?.destroy?.();
+			} catch {}
 			wrap.remove();
 			return null;
 		}
