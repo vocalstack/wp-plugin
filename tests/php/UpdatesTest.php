@@ -27,13 +27,11 @@ final class UpdatesTest extends TestCase {
 	 *
 	 * @param string $version The newer version.
 	 */
-	private function offer( string $version ): void {
-		$updates                                  = new \stdClass();
-		$updates->response                        = array();
-		$updates->response[ Updates::basename() ] = (object) array( 'new_version' => $version );
+	private function offer( string $version, array $more = array() ): void {
+		$updates           = new \stdClass();
+		$updates->response = array( Updates::basename() => (object) ( array( 'new_version' => $version ) + $more ) );
 		set_site_transient( 'update_plugins', $updates );
 	}
-
 	/**
 	 * Major, minor and patch parts of the installed version, one up.
 	 *
@@ -79,6 +77,36 @@ final class UpdatesTest extends TestCase {
 		$this->offer( $minor );
 		$this->assertFalse( Updates::locked() );
 		$this->offer( $major );
+		$this->assertTrue( Updates::locked() );
+	}
+
+	public function test_a_major_version_this_site_cannot_install_warns_instead_of_locking(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		set_current_screen( 'dashboard' );
+		$major = $this->next()[0];
+
+		// It needs a PHP this site doesn't run: WordPress would refuse the update.
+		$this->offer( $major, array( 'requires_php' => '99.0' ) );
+		$this->assertFalse( Updates::locked() );
+		$html = $this->notices();
+		$this->assertStringContainsString( 'notice-error', $html );
+		$this->assertStringContainsString( 'PHP 99.0', $html );
+		$this->assertStringNotContainsString( 'Update now', $html, 'an update that would fail is not offered' );
+
+		// Or a WordPress it doesn't run.
+		$this->offer( $major, array( 'requires' => '99.0' ) );
+		$this->assertFalse( Updates::locked() );
+		$this->assertStringContainsString( 'WordPress 99.0', $this->notices() );
+
+		// Or plugins can't be updated from this dashboard (deployed by the host or from git).
+		$this->offer( $major );
+		add_filter( 'file_mod_allowed', '__return_false' );
+		$this->assertFalse( Updates::locked() );
+		$this->assertStringContainsString( 'whoever deploys this site', $this->notices() );
+		remove_filter( 'file_mod_allowed', '__return_false' );
+
+		// Installable here: locked.
+		$this->offer( $major, array( 'requires_php' => '7.4', 'requires' => '6.0' ) );
 		$this->assertTrue( Updates::locked() );
 	}
 

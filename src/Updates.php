@@ -55,10 +55,45 @@ final class Updates {
 	 * The newest version WordPress.org has, when it is newer than this one.
 	 */
 	public static function latest(): ?string {
+		$entry   = self::entry();
+		$version = $entry ? (string) ( $entry->new_version ?? '' ) : '';
+		return '' !== $version && version_compare( $version, VOCALSTACK_VERSION, '>' ) ? $version : null;
+	}
+
+	/**
+	 * WordPress's update data for this plugin, or null.
+	 */
+	private static function entry(): ?object {
 		$updates = get_site_transient( 'update_plugins' );
 		$entry   = is_object( $updates ) && isset( $updates->response[ self::basename() ] ) ? $updates->response[ self::basename() ] : null;
-		$version = is_object( $entry ) ? (string) ( $entry->new_version ?? '' ) : '';
-		return '' !== $version && version_compare( $version, VOCALSTACK_VERSION, '>' ) ? $version : null;
+		return is_object( $entry ) ? $entry : null;
+	}
+
+	/**
+	 * Why this site can't install the newer version, or '' when it can: the
+	 * PHP or WordPress it needs, or file changes turned off here (a site
+	 * deployed by its host or from git). Such a site is warned, never locked:
+	 * locking it would leave it off with no way to update.
+	 */
+	public static function blocked_by(): string {
+		$entry = self::entry();
+		if ( ! $entry ) {
+			return '';
+		}
+		$php = (string) ( $entry->requires_php ?? '' );
+		if ( '' !== $php && ! is_php_version_compatible( $php ) ) {
+			/* translators: %s: PHP version */
+			return sprintf( __( 'It needs PHP %s or later, and this site runs an older PHP: ask your host to update PHP first.', 'vocalstack' ), $php );
+		}
+		$wp = (string) ( $entry->requires ?? '' );
+		if ( '' !== $wp && ! is_wp_version_compatible( $wp ) ) {
+			/* translators: %s: WordPress version */
+			return sprintf( __( 'It needs WordPress %s or later: update WordPress first.', 'vocalstack' ), $wp );
+		}
+		if ( ! wp_is_file_mod_allowed( 'capability_update_core' ) ) {
+			return __( 'Plugins can’t be updated from this dashboard: whoever deploys this site needs to install it.', 'vocalstack' );
+		}
+		return '';
 	}
 
 	/**
@@ -90,7 +125,8 @@ final class Updates {
 	 * Whether a major version is out, so the plugin is off until updated.
 	 */
 	public static function locked(): bool {
-		$locked = 'major' === self::level( VOCALSTACK_VERSION, self::latest() );
+		// Only when this site can install it: otherwise a warning, not a dead plugin.
+		$locked = 'major' === self::level( VOCALSTACK_VERSION, self::latest() ) && '' === self::blocked_by();
 		/**
 		 * Filters whether the plugin is off until it is updated to the newer
 		 * major version.
@@ -248,9 +284,19 @@ final class Updates {
 			/* translators: 1: new version, 2: installed version */
 			'major' => __( 'VocalStack is turned off until you update it. Version %1$s is required (you have %2$s): transcripts, widgets and the VocalStack page are unavailable until then.', 'vocalstack' ),
 		)[ $level ];
+		// A major version this site can't install yet: warned, not turned off.
+		$blocked = 'major' === $level ? self::blocked_by() : '';
+		if ( '' !== $blocked ) {
+			/* translators: 1: new version, 2: installed version */
+			$text = __( 'VocalStack %1$s is out (you have %2$s), and this version may soon stop working with VocalStack.', 'vocalstack' ) . ' ' . $blocked;
+		}
 		echo '<div class="notice ' . esc_attr( $class ) . ' vocalstack-update-notice"><p>';
 		echo esc_html( sprintf( $text, $latest, VOCALSTACK_VERSION ) );
 		echo '</p><p>';
+		if ( '' !== $blocked ) {
+			echo '</p></div>';
+			return;
+		}
 		if ( current_user_can( 'update_plugins' ) ) {
 			echo '<a class="button ' . ( 'patch' === $level ? 'button-secondary' : 'button-primary' ) . '" href="' . esc_url( self::update_url() ) . '">' . esc_html__( 'Update now', 'vocalstack' ) . '</a> ';
 		} else {
