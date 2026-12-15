@@ -179,10 +179,9 @@ export default function PremiumOffer( { compact = false } ) {
 	}
 
 	let price;
-	if ( up.monthlyCredit > 0 && up.monthlyCredit >= up.priceMonth ) {
-		price = sprintf( /* translators: 1: monthly price, 2: transcription credit included each month */ __( '%1$s a month, paid back as %2$s of transcription credit every month.', 'vocalstack' ), money( up.priceMonth ), money( up.monthlyCredit ) );
-	} else if ( up.monthlyCredit > 0 ) {
-		price = sprintf( /* translators: 1: monthly price, 2: transcription credit included each month */ __( '%1$s a month, with %2$s of transcription credit included every month.', 'vocalstack' ), money( up.priceMonth ), money( up.monthlyCredit ) );
+	// "Included", never "paid back": the monthly credit doesn't carry over to the next month.
+	if ( up.monthlyCredit > 0 ) {
+		price = sprintf( /* translators: 1: monthly price, 2: transcription credit included each month */ __( '%1$s a month, with %2$s of transcription credit included each month.', 'vocalstack' ), money( up.priceMonth ), money( up.monthlyCredit ) );
 	} else {
 		price = sprintf( /* translators: %s: monthly price */ __( '%s a month.', 'vocalstack' ), money( up.priceMonth ) );
 	}

@@ -1557,7 +1557,8 @@ $vsa-mono: Menlo, Consolas, monospace;
 		align-items: center;
 		padding: 14px 24px;
 		border-radius: 10px;
-		background: var(--vs-coral);
+		/* A deeper coral than the brand's, so white text passes contrast (about 4.8:1). */
+		background: #c9452f;
 		color: #fff;
 		font-size: 16px;
 		font-weight: 700;
@@ -1580,7 +1581,7 @@ $vsa-mono: Menlo, Consolas, monospace;
 		&:hover,
 		&:focus {
 			color: #fff;
-			background: #f0735e;
+			background: #b53c28;
 			transform: translateY(-1px);
 			box-shadow: 0 14px 28px -8px rgba(236, 99, 77, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 		}
