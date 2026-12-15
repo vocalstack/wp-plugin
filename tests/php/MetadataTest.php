@@ -173,7 +173,7 @@ final class MetadataTest extends TestCase {
 	}
 
 	public function test_an_external_id_clash_starts_without_it_and_says_so(): void {
-		$id                         = $this->audio();
+		$id                        = $this->audio();
 		$this->vs->fail_on['start'] = new TranscriberError( 'externalId is taken', 'conflict', 409 );
 
 		$data = Jobs::start( $id );

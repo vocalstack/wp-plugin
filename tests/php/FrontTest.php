@@ -59,24 +59,9 @@ final class FrontTest extends TestCase {
 			$id,
 			array(
 				'sentences' => array(
-					array(
-						'start'   => 0.0,
-						'end'     => 1.0,
-						'speaker' => 0,
-						'text'    => 'One.',
-					),
-					array(
-						'start'   => 9.0,
-						'end'     => 10.0,
-						'speaker' => 0,
-						'text'    => 'After a pause.',
-					),
-					array(
-						'start'   => 10.5,
-						'end'     => 11.0,
-						'speaker' => 1,
-						'text'    => 'Two.',
-					),
+					array( 'start' => 0.0, 'end' => 1.0, 'speaker' => 0, 'text' => 'One.' ),
+					array( 'start' => 9.0, 'end' => 10.0, 'speaker' => 0, 'text' => 'After a pause.' ),
+					array( 'start' => 10.5, 'end' => 11.0, 'speaker' => 1, 'text' => 'Two.' ),
 				),
 			)
 		);

@@ -39,7 +39,7 @@ final class FakeHttp implements HttpClient {
 			'body'    => is_string( $body ) ? json_decode( $body, true ) : $body,
 			'raw'     => is_string( $body ) ? $body : null,
 		);
-		$key          = "$method $path";
+		$key = "$method $path";
 		if ( empty( $this->routes[ $key ] ) ) {
 			return new HttpResponse( 404, array( 'content-type' => 'application/json' ), '{"code":"not_found","message":"not found"}' );
 		}
