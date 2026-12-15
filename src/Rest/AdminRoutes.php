@@ -27,6 +27,10 @@ defined( 'ABSPATH' ) || exit;
  */
 final class AdminRoutes {
 
+	/** How many times a translated export waits for its translation before downloading as it is. */
+	const EXPORT_WAITS = 6;
+
+
 	/** The export formats VocalStack writes, with their media types. */
 	const EXPORT_TYPES = array(
 		'pdf'  => 'application/pdf',
@@ -189,35 +193,38 @@ final class AdminRoutes {
 		if ( ! preg_match( '/^[A-Za-z0-9_-]{1,64}$/', $transcription ) || ! isset( $types[ $format ] ) || ! $vs ) {
 			wp_die( esc_html__( 'This export is not available.', 'vocalstack' ), 400 );
 		}
-		if ( null !== $lang ) {
+		// How many times the "Translating…" page has asked again; the admin screen
+		// sets `waited` once it has waited for the translation itself.
+		$tries  = isset( $_GET['vs_wait'] ) ? max( 0, absint( $_GET['vs_wait'] ) ) : 0;
+		$waited = ! empty( $_GET['waited'] ) || $tries >= self::EXPORT_WAITS;
+		if ( null !== $lang && ! $waited ) {
 			// VocalStack translates in the background and the export waits for it (up
 			// to 90 s, longer than this request may). Reading the transcript in the
-			// language starts that translation and says whether it is done.
+			// language starts that translation and says whether it is done. A
+			// sentence whose translation keeps failing can leave it "pending" for
+			// good (API before contract 2.7), so after EXPORT_WAITS tries, or when the
+			// read fails, the export is asked for as it is.
 			try {
 				$read = $vs->transcriptions->transcript( $transcription, lang: $lang );
 				if ( ! empty( $read['translationPending'] ) ) {
-					self::translating( 10 );
+					self::translating( 10, $tries + 1 );
 				}
 			} catch ( VocalStackException $e ) {
 				if ( 'translation_pending' === $e->errorCode() ) {
-					self::translating( self::retry_after( $e ) );
+					self::translating( self::retry_after( $e ), $tries + 1 );
 				}
 				wp_die( esc_html( $e->getMessage() ), 502 );
-			} catch ( ConnectionException $e ) {
-				self::translating( 10 );
+			} catch ( ConnectionException $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- The export below says what failed.
 			}
 		}
 		try {
 			$body = $vs->transcriptions->export( $transcription, $format, lang: $lang, speakerLabels: $speakers, timestamps: $timestamps, summary: $summary );
 		} catch ( VocalStackException $e ) {
-			if ( 'translation_pending' === $e->errorCode() ) {
-				self::translating( self::retry_after( $e ) );
+			if ( 'translation_pending' === $e->errorCode() && $tries < self::EXPORT_WAITS ) {
+				self::translating( self::retry_after( $e ), $tries + 1 );
 			}
 			wp_die( esc_html( $e->getMessage() ), 502 );
 		} catch ( ConnectionException $e ) {
-			if ( null !== $lang ) {
-				self::translating( 10 );
-			}
 			wp_die( esc_html( $e->getMessage() ), 502 );
 		}
 		nocache_headers();
@@ -244,9 +251,11 @@ final class AdminRoutes {
 	 * same export again in a few seconds, then ends the request.
 	 *
 	 * @param int $seconds When to ask again.
+	 * @param int $next    The number of this next try (`vs_wait`).
 	 */
-	private static function translating( int $seconds ): void {
-		$again = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+	private static function translating( int $seconds, int $next ): void {
+		$uri   = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+		$again = '' !== $uri ? esc_url_raw( add_query_arg( 'vs_wait', $next, $uri ) ) : '';
 		nocache_headers();
 		status_header( 202 );
 		header( 'Content-Type: text/html; charset=utf-8' );

@@ -169,7 +169,8 @@ function Exports( { transcriptionId, name, languages } ) {
 			}
 			setTranslating( '' );
 		}
-		window.location.assign( link( format ) );
+		// Waited here already: the download doesn't wait again (see AdminRoutes::export).
+		window.location.assign( lang ? `${ link( format ) }&waited=1` : link( format ) );
 	};
 	const link = ( format ) =>
 		`${ adminPostUrl }?${ new URLSearchParams( {
