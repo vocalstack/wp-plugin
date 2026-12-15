@@ -485,7 +485,9 @@ async function broadcast( root, config, view, media ) {
 	// Transcriptions start and end on the broadcast: follow them.
 	reconnecting( `${ config.socket }/v1/broadcasts/${ encodeURIComponent( source.broadcastId ) }/events`, {
 		message: ( frame ) => {
-			if ( frame.type === 'transcription.started' && frame.transcriptionId ) {
+			// The socket repeats the live one's `transcription.started` on every open
+			// (page load, reconnect): following it again would cut off what is being heard.
+			if ( frame.type === 'transcription.started' && frame.transcriptionId && ! ( isLive && frame.transcriptionId === liveId ) ) {
 				goLive( frame.transcriptionId );
 			}
 		},
