@@ -22,6 +22,13 @@ final class BalanceTest extends TestCase {
 		$this->assertSame( 'Pay as you go', $summary['plan'] );
 	}
 
+	public function test_the_plan_id_says_whether_several_files_may_start_at_once(): void {
+		$this->assertSame( 'payg', Balance::summarize( $this->vs->billing )['planId'] );
+		$billing         = $this->vs->billing;
+		$billing['plan'] = null;
+		$this->assertSame( '', Balance::summarize( $billing )['planId'] );
+	}
+
 	public function test_a_negative_balance_leaves_no_minutes(): void {
 		$billing            = $this->vs->billing;
 		$billing['balance'] = -2.5;

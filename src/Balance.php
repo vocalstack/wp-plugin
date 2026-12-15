@@ -90,6 +90,8 @@ final class Balance {
 			'startBlock'     => $billing['startBlock'] ?? null,
 			'inGrace'        => (bool) ( $billing['inGrace'] ?? false ),
 			'plan'           => (string) ( $billing['plan']['name'] ?? '' ),
+			// `payg` transcribes one Media Library file at a time from the plugin.
+			'planId'         => (string) ( $billing['plan']['id'] ?? '' ),
 			'topUpUrl'       => (string) ( $billing['topUpUrl'] ?? Settings::dashboard_url() . '/billing' ),
 			'fetchedAt'      => gmdate( 'c' ),
 		);
