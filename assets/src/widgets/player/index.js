@@ -113,6 +113,8 @@ async function broadcast( root, config, view, media ) {
 	let liveId = null;
 	// The just-ended live recording took over the player (showRecording): it is what is read and translated.
 	let recordingShown = false;
+	// The spoken translation was on when the broadcast ended: it comes back on with the next recording.
+	let keepVoice = false;
 	// Live sentences as they came (with their segment seqs), and segment translations by seq.
 	const raw = new Map();
 	const segmentTranslations = new Map();
@@ -274,7 +276,8 @@ async function broadcast( root, config, view, media ) {
 
 	const goLive = ( transcriptionId ) => {
 		// A listener hearing the spoken translation keeps hearing it in the broadcast's next recording.
-		const voiceWasOn = Boolean( lc?.queue.playing );
+		const voiceWasOn = Boolean( lc?.queue.playing ) || keepVoice;
+		keepVoice = false;
 		isLive = true;
 		liveId = transcriptionId;
 		recordingShown = false;
@@ -401,6 +404,7 @@ async function broadcast( root, config, view, media ) {
 		if ( isLive || liveId !== transcriptionId ) {
 			return;
 		}
+		keepVoice = Boolean( lc?.queue.playing );
 		listener?.close();
 		listener = null;
 		recordingShown = true;
@@ -411,7 +415,9 @@ async function broadcast( root, config, view, media ) {
 		media.src = `${ config.api }/v1/transcriptions/${ encodeURIComponent( transcriptionId ) }/audio?kind=delivery&format=mp3`;
 		media.hidden = false;
 		status( line, __( 'The broadcast has ended. Here is the recording.', 'vocalstack' ) );
-		loadBacklog( transcriptionId );
+		// The recording is read in the original; a listener who chose a language gets
+		// it again, now from the finished recording (its translation and voice).
+		loadBacklog( transcriptionId ).then( () => lc?.again() );
 	};
 
 	lc = languages( root, config, view, media, {
@@ -422,6 +428,9 @@ async function broadcast( root, config, view, media ) {
 		voiceState: ( state ) => {
 			if ( state === 'paused' || state === 'ended' ) {
 				bed?.hush();
+			}
+			if ( state === 'paused' ) {
+				keepVoice = false;
 			}
 		},
 		// The background follows the line being read.

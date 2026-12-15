@@ -123,8 +123,8 @@ export default function languages( root, config, view, media, source ) {
 		} finally {
 			select.disabled = false;
 		}
-		if ( mine !== request ) {
-			return; // Another language was chosen meanwhile.
+		if ( mine !== request || source.isLive?.() ) {
+			return; // Another language was chosen, or the broadcast went live, meanwhile.
 		}
 		original = data.sentences.map( ( s ) => ( { ...s, text: s.original } ) );
 		const from = lineAt( original );
@@ -178,6 +178,8 @@ export default function languages( root, config, view, media, source ) {
 			}
 		},
 		lang: () => current,
+		/** Show the chosen language again, for a transcription that changed (a broadcast's finished recording). */
+		again: () => ( current ? choose( current ) : Promise.resolve() ),
 		voiced: ( lang ) => ( config.voices || [] ).includes( lang ),
 		name,
 		queue,
