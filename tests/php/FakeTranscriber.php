@@ -141,6 +141,7 @@ final class FakeTranscriber implements Transcriber {
 				'limits'           => array(
 					'concurrentTranscriptions' => 3,
 					'createsPerHour'           => 20,
+					'createsPerHourUnpaid'     => 4,
 					'maxFileBytes'             => 1000000000,
 					'maxTranscriptionSeconds'  => 3600,
 					'retentionAudioDays'       => 14,
@@ -166,6 +167,7 @@ final class FakeTranscriber implements Transcriber {
 				'limits'           => array(
 					'concurrentTranscriptions' => 30,
 					'createsPerHour'           => 200,
+					'createsPerHourUnpaid'     => 200,
 					'maxFileBytes'             => 4000000000,
 					'maxTranscriptionSeconds'  => 14400,
 					'retentionAudioDays'       => null,

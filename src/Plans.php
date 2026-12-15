@@ -26,6 +26,7 @@ final class Plans {
 	const LIMITS = array(
 		'concurrentTranscriptions',
 		'createsPerHour',
+		'createsPerHourUnpaid',
 		'maxFileBytes',
 		'maxTranscriptionSeconds',
 		'retentionAudioDays',
@@ -87,6 +88,8 @@ final class Plans {
 		usort( $choices, fn( array $a, array $b ) => (float) $a['priceMonth'] <=> (float) $b['priceMonth'] );
 		$upgrade = reset( $choices );
 		return array(
+			// Whether the account has ever paid: until then `createsPerHourUnpaid` is its hourly limit.
+			'hasPaid' => (bool) ( $balance['hasPaid'] ?? true ),
 			'current' => self::slim( $current ),
 			'upgrade' => self::slim( $upgrade ),
 			'url'     => Settings::dashboard_url() . '/billing?open=' . rawurlencode( (string) $upgrade['id'] ),

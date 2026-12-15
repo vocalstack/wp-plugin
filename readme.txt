@@ -103,7 +103,7 @@ One-click Connect needs a site served over https (or a local site on localhost).
 
 = 0.8.1 =
 * A new major version turns the plugin off only on sites that can install it. A site whose PHP or WordPress is too old for it, or that can't update plugins from its dashboard (deployed by its host or from git), gets a warning that says what's in the way, which can be put away until the next version.
-* The plan comparison also shows on the Transcriptions list and Settings → Account.
+* The plan comparison also shows on the Transcriptions list and Settings → Account, and an account that has never topped up sees its own (lower) hourly limit next to the one after a top-up and the next plan's.
 * No translations load while the plugin starts (WordPress 6.7+ notes that in debug logs).
 
 = 0.8.0 =

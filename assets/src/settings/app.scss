@@ -1542,7 +1542,7 @@ $vsa-mono: Menlo, Consolas, monospace;
 
 	&__row {
 		display: grid;
-		grid-template-columns: 96px 1fr auto;
+		grid-template-columns: 140px 1fr auto;
 		gap: 10px;
 		align-items: center;
 		margin-top: 8px;
@@ -1567,6 +1567,29 @@ $vsa-mono: Menlo, Consolas, monospace;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+
+		em {
+			display: block;
+			color: #8190ad;
+			font-size: 11px;
+			font-style: normal;
+		}
+	}
+
+	&__row.is-you &__plan em {
+		color: #ff9a88;
+	}
+
+	&__chip {
+		margin-left: 8px;
+		padding: 2px 8px;
+		border-radius: 999px;
+		background: rgba(140, 194, 255, 0.15);
+		color: #8cc2ff;
+		font-size: 11px;
+		letter-spacing: 0;
+		text-transform: none;
+		white-space: nowrap;
 	}
 
 	&__dots {

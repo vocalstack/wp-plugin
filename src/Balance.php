@@ -100,6 +100,8 @@ final class Balance {
 			'inGrace'         => (bool) ( $billing['inGrace'] ?? false ),
 			'plan'            => (string) ( $billing['plan']['name'] ?? '' ),
 			'planId'          => (string) ( $billing['plan']['id'] ?? '' ),
+			// Never paid (only the sign-up credit): some plans allow fewer new transcriptions an hour until then.
+			'hasPaid'         => (bool) ( $billing['hasPaid'] ?? true ),
 			// How many transcriptions the plan runs at once (null: no limit),
 			// and how many are running: more files than that wait their turn.
 			'concurrentLimit' => self::int_or_null( $billing['limitsUsage']['concurrentLimit'] ?? $billing['limits']['concurrentTranscriptions'] ?? null ),

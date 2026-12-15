@@ -63,6 +63,30 @@ export function times( current, next ) {
 	return r > 1 ? `${ Math.round( r * 10 ) / 10 }×` : '';
 }
 
+/**
+ * The "new transcriptions per hour" rows. An account that has never paid
+ * (only its sign-up credit) may have a lower hourly limit until it first tops
+ * up: then it sees that limit, the one after a top-up, and the next plan's.
+ * Every number is VocalStack's.
+ *
+ * @param {Object} offer The `plans/offer` answer.
+ * @return {Array<{plan: string, note: string, value: number|null, you: boolean, up: boolean}>} The rows, the account's own marked `you`.
+ */
+export function perHourRows( offer ) {
+	const { current: cur, upgrade: up } = offer;
+	const paid = cur.limits.createsPerHour;
+	const unpaid = cur.limits.createsPerHourUnpaid;
+	const next = { plan: up.name, note: '', value: up.limits.createsPerHour, you: false, up: true };
+	if ( offer.hasPaid === false && unpaid !== null && unpaid !== undefined && ( paid === null || unpaid < paid ) ) {
+		return [
+			{ plan: cur.name, note: __( 'Free credit only (now)', 'vocalstack' ), value: unpaid, you: true, up: false },
+			{ plan: cur.name, note: __( 'After your first top-up', 'vocalstack' ), value: paid, you: false, up: false },
+			next,
+		];
+	}
+	return [ { plan: cur.name, note: '', value: paid, you: true, up: false }, next ];
+}
+
 /** Dots, `lit` of them on: transcriptions running side by side. */
 function Dots( { lit, unlimited } ) {
 	const n = unlimited ? MAX_DOTS : Math.min( lit, MAX_DOTS );
@@ -102,9 +126,11 @@ export default function PremiumOffer( { compact = false } ) {
 
 	const { current: cur, upgrade: up, url } = offer;
 	const atOnce = [ cur.limits.concurrentTranscriptions, up.limits.concurrentTranscriptions ];
-	const perHour = [ cur.limits.createsPerHour, up.limits.createsPerHour ];
+	const hourRows = perHourRows( offer );
+	const yours = hourRows.find( ( r ) => r.you );
+	const hourFactor = times( yours.value, up.limits.createsPerHour );
 	const factor = times( atOnce[ 0 ], atOnce[ 1 ] );
-	const mostPerHour = Math.max( ...perHour.filter( ( v ) => v !== null ), 1 );
+	const mostPerHour = Math.max( ...hourRows.map( ( r ) => r.value ).filter( ( v ) => v !== null ), 1 );
 	const faster = startRank( up.warmStart ) > startRank( cur.warmStart );
 
 	const headline = factor
@@ -159,17 +185,20 @@ export default function PremiumOffer( { compact = false } ) {
 				</div>
 
 				<div className="vs-premium__metric">
-					<h3>{ __( 'New transcriptions per hour', 'vocalstack' ) }</h3>
-					<div className="vs-premium__row">
-						<span className="vs-premium__plan">{ cur.name }</span>
-						<Bar value={ perHour[ 0 ] } most={ mostPerHour } />
-						<strong>{ limitText( perHour[ 0 ], String ) }</strong>
-					</div>
-					<div className="vs-premium__row is-up">
-						<span className="vs-premium__plan">{ up.name }</span>
-						<Bar value={ perHour[ 1 ] } most={ mostPerHour } />
-						<strong>{ limitText( perHour[ 1 ], String ) }</strong>
-					</div>
+					<h3>
+						{ __( 'New transcriptions per hour', 'vocalstack' ) }
+						{ hourFactor && <span className="vs-premium__chip">{ sprintf( /* translators: 1: how many times more, 2: plan name */ __( '%1$s more with %2$s', 'vocalstack' ), hourFactor, up.name ) }</span> }
+					</h3>
+					{ hourRows.map( ( r, i ) => (
+						<div key={ i } className={ [ 'vs-premium__row', r.up && 'is-up', r.you && 'is-you' ].filter( Boolean ).join( ' ' ) }>
+							<span className="vs-premium__plan">
+								{ r.plan }
+								{ r.note && <em>{ r.note }</em> }
+							</span>
+							<Bar value={ r.value } most={ mostPerHour } />
+							<strong>{ limitText( r.value, String ) }</strong>
+						</div>
+					) ) }
 				</div>
 
 				{ faster && ! compact && (

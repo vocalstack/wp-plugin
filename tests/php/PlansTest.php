@@ -36,6 +36,16 @@ final class PlansTest extends TestCase {
 		$this->assertStringEndsWith( '/billing?open=premium', $offer['url'] );
 	}
 
+	public function test_an_account_that_never_paid_gets_its_lower_hourly_limit(): void {
+		$this->vs->billing['hasPaid'] = false;
+		$offer                        = Plans::offer();
+		$this->assertFalse( $offer['hasPaid'] );
+		$this->assertSame( $this->vs->plans['plans'][0]['limits']['createsPerHourUnpaid'], $offer['current']['limits']['createsPerHourUnpaid'] );
+		Balance::forget();
+		$this->vs->billing['hasPaid'] = true;
+		$this->assertTrue( Plans::offer()['hasPaid'] );
+	}
+
 	public function test_no_offer_on_the_top_self_serve_plan(): void {
 		$this->vs->billing['plan'] = array(
 			'id'   => 'premium',
