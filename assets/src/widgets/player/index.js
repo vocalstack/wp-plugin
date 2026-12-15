@@ -111,6 +111,8 @@ async function broadcast( root, config, view, media ) {
 	let audio = null;
 	let isLive = false;
 	let liveId = null;
+	// The just-ended live recording took over the player (showRecording): it is what is read and translated.
+	let recordingShown = false;
 	// Live sentences as they came (with their segment seqs), and segment translations by seq.
 	const raw = new Map();
 	const segmentTranslations = new Map();
@@ -185,6 +187,8 @@ async function broadcast( root, config, view, media ) {
 		listener?.send( { type: 'subscribe.update', lang: lang || null } );
 		rerenderLive();
 		lc.queue.stop();
+		// The voice stopped: so does what played under it, until a line is read in the new language.
+		bed?.hush();
 		wanted = null;
 		const voiced = Boolean( lang && lc.voiced( lang ) );
 		// The background is asked for only with a voiced language set.
@@ -215,6 +219,7 @@ async function broadcast( root, config, view, media ) {
 
 	const showLast = () => {
 		isLive = false;
+		recordingShown = false;
 		live.querySelector( '.vocalstack-player__badge' )?.setAttribute( 'hidden', '' );
 		listen.hidden = true;
 		if ( view ) {
@@ -256,6 +261,7 @@ async function broadcast( root, config, view, media ) {
 	const goLive = ( transcriptionId ) => {
 		isLive = true;
 		liveId = transcriptionId;
+		recordingShown = false;
 		raw.clear();
 		segmentTranslations.clear();
 		listener?.close();
@@ -361,6 +367,7 @@ async function broadcast( root, config, view, media ) {
 		}
 		listener?.close();
 		listener = null;
+		recordingShown = true;
 		if ( view ) {
 			view.options.live = false;
 			view.onPick = null;
@@ -372,7 +379,7 @@ async function broadcast( root, config, view, media ) {
 	};
 
 	lc = languages( root, config, view, media, {
-		transcription: () => ( isLive ? liveId : source.last?.transcriptionId ) || '',
+		transcription: () => ( isLive || recordingShown ? liveId : source.last?.transcriptionId ) || '',
 		isLive: () => isLive,
 		live: liveLanguage,
 		// The background plays only under the voice: paused or ended, it stops too.
@@ -425,7 +432,11 @@ async function broadcast( root, config, view, media ) {
 			listen.textContent = __( 'Listen live', 'vocalstack' );
 			return;
 		}
-		// The original live audio already holds the music and room sound.
+		// The original live audio replaces the spoken translation, and already holds
+		// the music and room sound: pause the voice (its pause hushes the background).
+		if ( lc?.queue.playing ) {
+			lc.queue.pause();
+		}
 		bed?.hush();
 		audio = new LiveAudio();
 		try {
