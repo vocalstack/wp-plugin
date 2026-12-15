@@ -205,6 +205,11 @@ export default class VoiceQueue {
 		}
 		this.playingNow = true;
 		if ( this.starved ) {
+			if ( this.index + 1 < this.items.length && ( this.holding === null || ! this.open.has( this.holding ) ) ) {
+				// Clips came while paused: read on from the next one.
+				this.go( this.index + 1 );
+				return;
+			}
 			// Live and everything said was heard: the next clip plays when it comes (push), not the last one again.
 			this.on.state?.( 'waiting' );
 			return;

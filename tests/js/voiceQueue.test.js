@@ -131,4 +131,16 @@ describe( 'VoiceQueue picking a line live', () => {
 		queue.push( clip( 2 ) );
 		expect( heard() ).toEqual( [ 's1p0', 's2p0' ] );
 	} );
+
+	it( 'reads the clips that came while paused when resumed', () => {
+		queue.push( clip( 1 ) );
+		queue.el.end(); // Heard everything: waiting.
+		queue.pause();
+		queue.push( clip( 2 ) );
+		queue.push( clip( 3 ) );
+		queue.resume();
+		expect( queue.current ).toBe( 2 );
+		queue.el.end();
+		expect( heard() ).toEqual( [ 's1p0', 's2p0', 's3p0' ] );
+	} );
 } );

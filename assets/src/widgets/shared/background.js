@@ -25,6 +25,11 @@ const KEEP_BEHIND_S = 30;
 // plays: about 1 MB a second decoded, so a broadcast heard for an hour must
 // not keep its whole background. Older pieces are asked for again if needed.
 const KEEP_MAX_S = 180;
+// Pieces are handed to the audio context only this far ahead of what plays,
+// and the rest as playing reaches them: a listener who picked a line long ago
+// is far behind the newest pieces, which must not all be scheduled (and held).
+const SCHEDULE_AHEAD_S = 20;
+const TICK_MS = 5000;
 const GAIN = 0.55;
 
 /**
@@ -71,6 +76,7 @@ export default class Background {
 	hush() {
 		this.hushed = true;
 		this.anchor = null;
+		this.tick( false );
 		this.sources.forEach( ( s ) => {
 			try {
 				s.stop();
@@ -182,6 +188,7 @@ export default class Background {
 	/** Stop for good (the broadcast moved on). */
 	stop() {
 		this.clear();
+		this.tick( false );
 		this.anchor = null;
 		this.readyUntilS = 0;
 		this.ctx?.close?.().catch( () => {} );
@@ -236,8 +243,9 @@ export default class Background {
 		} );
 		this.sources.clear();
 		this.anchor = { rec: startS, at: this.ctx.currentTime };
+		this.tick( true );
 		this.pieces.forEach( ( piece ) => this.schedule( piece ) );
-		this.forget( startS );
+		this.prune();
 		const covered = [ ...this.pieces.values() ].some( ( p ) => p.startS <= startS && p.endS > startS );
 		if ( ! covered ) {
 			this.ask( startS );
@@ -272,6 +280,9 @@ export default class Background {
 		if ( piece.endS <= rec ) {
 			return;
 		}
+		if ( piece.startS > rec + SCHEDULE_AHEAD_S ) {
+			return; // Later: tick() schedules it as playing reaches it.
+		}
 		const when = this.anchor.at + ( piece.startS - this.anchor.rec );
 		const source = this.ctx.createBufferSource();
 		source.buffer = piece.buffer;
@@ -293,29 +304,51 @@ export default class Background {
 		this.sources.set( piece.startS, source );
 	}
 
-	/** Drop what has played, and keep at most KEEP_MAX_S of what is held. */
+	/**
+	 * Schedule what playing has come near, now and every few seconds while a
+	 * line is being read; stop doing so with `false`.
+	 *
+	 * @param {boolean} on Run or stop.
+	 */
+	tick( on ) {
+		if ( ! on ) {
+			clearInterval( this.ticker );
+			this.ticker = null;
+			return;
+		}
+		this.ticker ??= setInterval( () => {
+			if ( this.hushed || ! this.anchor ) {
+				return;
+			}
+			this.pieces.forEach( ( piece ) => this.schedule( piece ) );
+			this.prune();
+		}, TICK_MS );
+	}
+
+	/**
+	 * Keep only what can still play soon: from KEEP_BEHIND_S behind what plays
+	 * to KEEP_MAX_S ahead of it (before anything plays, the newest KEEP_MAX_S).
+	 * A stretch dropped can be asked for again (backgroundFromS).
+	 */
 	prune() {
 		const rec = this.now();
-		if ( rec !== null ) {
-			this.forget( rec );
-		}
 		let newest = -Infinity;
 		this.pieces.forEach( ( p ) => {
 			newest = Math.max( newest, p.endS );
 		} );
 		this.pieces.forEach( ( p, key ) => {
-			if ( p.endS < newest - KEEP_MAX_S && ! this.sources.has( key ) ) {
+			if ( rec !== null && p.endS < rec - KEEP_BEHIND_S ) {
+				// Played: its source has ended (onended may not have been heard).
 				this.pieces.delete( key );
-				// Gone: a later align() may ask for this stretch again.
+				this.sources.delete( key );
+				// Picking that line again may ask for it again.
 				this.asked.delete( windowOf( p.startS ) );
+				return;
 			}
-		} );
-	}
-
-	forget( rec ) {
-		this.pieces.forEach( ( p, key ) => {
-			if ( p.endS < rec - KEEP_BEHIND_S ) {
+			const drop = rec !== null ? p.startS > rec + KEEP_MAX_S : p.endS < newest - KEEP_MAX_S;
+			if ( drop && ! this.sources.has( key ) ) {
 				this.pieces.delete( key );
+				this.asked.delete( windowOf( p.startS ) );
 			}
 		} );
 	}

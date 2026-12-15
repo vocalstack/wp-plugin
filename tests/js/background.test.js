@@ -45,9 +45,12 @@ const flush = async () => {
 
 describe( 'Background', () => {
 	beforeEach( () => {
+		jest.useFakeTimers();
 		clock = 0;
 		window.AudioContext = FakeContext;
 	} );
+
+	afterEach( () => jest.useRealTimers() );
 
 	it( 'holds a few minutes of pieces after an hour heard in sync', async () => {
 		const bg = new Background( { ask() {} } );
@@ -90,5 +93,21 @@ describe( 'Background', () => {
 		bg.piece( { startS: 31.5, endS: 32.5, audio: 'AAAA' } );
 		await flush();
 		expect( FakeContext.started ).toBeGreaterThan( 0 );
+	} );
+
+	it( 'holds a few minutes when the listener picked a line long ago', async () => {
+		const bg = new Background( { ask() {} } );
+		bg.start();
+		// Live is at 1200 s; the listener picked a line at 0 and hears on from there.
+		bg.align( 0 );
+		for ( let s = 1200; s < 2400; s++ ) {
+			clock = s - 1200;
+			bg.piece( { startS: s, endS: s + 1, audio: 'AAAA' } );
+			await flush();
+			jest.advanceTimersByTime( 1000 );
+		}
+		expect( bg.pieces.size ).toBeLessThanOrEqual( 220 );
+		expect( bg.sources.size ).toBeLessThanOrEqual( 40 );
+		bg.stop();
 	} );
 } );
