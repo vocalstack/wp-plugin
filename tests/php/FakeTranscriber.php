@@ -115,6 +115,90 @@ final class FakeTranscriber implements Transcriber {
 		return $this->billing;
 	}
 
+	/**
+	 * What `GET /v1/billing/plans` answers. The numbers are the test's own:
+	 * the plugin reads them, it never assumes them.
+	 *
+	 * @var array<string, mixed>
+	 */
+	public array $plans = array(
+		'enabled' => true,
+		'plans'   => array(
+			array(
+				'id'               => 'payg',
+				'name'             => 'Pay as you go',
+				'kind'             => 'prepaid',
+				'billedExternally' => false,
+				'priceMonth'       => 0,
+				'priceYear'        => 0,
+				'monthlyCredit'    => 0,
+				'warmStart'        => 'cold',
+				'rates'            => array(
+					'filePerHour'    => 0.5,
+					'livePerHour'    => 1.5,
+					'minimumSeconds' => 300,
+				),
+				'limits'           => array(
+					'concurrentTranscriptions' => 3,
+					'createsPerHour'           => 20,
+					'maxFileBytes'             => 1000000000,
+					'maxTranscriptionSeconds'  => 3600,
+					'retentionAudioDays'       => 14,
+					'retentionVideoDays'       => 2,
+					'vectorSearchesPerHour'    => 40,
+					'questionsPerDay'          => 12,
+				),
+			),
+			array(
+				'id'               => 'premium',
+				'name'             => 'Premium',
+				'kind'             => 'subscription',
+				'billedExternally' => false,
+				'priceMonth'       => 30,
+				'priceYear'        => 300,
+				'monthlyCredit'    => 30,
+				'warmStart'        => 'warm_offpeak',
+				'rates'            => array(
+					'filePerHour'    => 0.5,
+					'livePerHour'    => 1.5,
+					'minimumSeconds' => 0,
+				),
+				'limits'           => array(
+					'concurrentTranscriptions' => 30,
+					'createsPerHour'           => 200,
+					'maxFileBytes'             => 4000000000,
+					'maxTranscriptionSeconds'  => 14400,
+					'retentionAudioDays'       => null,
+					'retentionVideoDays'       => null,
+					'vectorSearchesPerHour'    => null,
+					'questionsPerDay'          => null,
+				),
+			),
+			array(
+				'id'               => 'enterprise',
+				'name'             => 'Enterprise',
+				'kind'             => 'custom',
+				'billedExternally' => true,
+				'priceMonth'       => 0,
+				'priceYear'        => 0,
+				'monthlyCredit'    => 0,
+				'warmStart'        => 'warm',
+				'rates'            => array(
+					'filePerHour'    => 0.5,
+					'livePerHour'    => 1.5,
+					'minimumSeconds' => 0,
+				),
+				'limits'           => array(),
+			),
+		),
+	);
+
+	public function plans(): array {
+		$this->calls[] = array( 'plans', null );
+		$this->maybe_fail();
+		return $this->plans;
+	}
+
 	public function start( Source $source, string $name, string $idempotency_key, array $settings = array(), array $metadata = array() ): array {
 		$this->calls[] = array( 'start', compact( 'source', 'name', 'idempotency_key', 'settings', 'metadata' ) );
 		$this->maybe_fail( 'start' );

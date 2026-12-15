@@ -28,8 +28,8 @@ final class UpdatesTest extends TestCase {
 	 * @param string $version The newer version.
 	 */
 	private function offer( string $version ): void {
-		$updates                                 = new \stdClass();
-		$updates->response                       = array();
+		$updates                                  = new \stdClass();
+		$updates->response                        = array();
 		$updates->response[ Updates::basename() ] = (object) array( 'new_version' => $version );
 		set_site_transient( 'update_plugins', $updates );
 	}

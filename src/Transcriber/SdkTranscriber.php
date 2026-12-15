@@ -80,6 +80,15 @@ final class SdkTranscriber implements Transcriber {
 	}
 
 	/**
+	 * The plans, `GET /v1/billing/plans`.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function plans(): array {
+		return $this->call( fn() => $this->vs->billing->plans() );
+	}
+
+	/**
 	 * Start a transcription from a URL, or by uploading the file.
 	 *
 	 * @param Source               $source          Where the audio comes from.

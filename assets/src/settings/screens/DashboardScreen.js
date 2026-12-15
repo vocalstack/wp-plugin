@@ -12,6 +12,7 @@ import { broadcastRow } from '../lib/broadcast';
 import { when } from '../lib/format';
 import { navigate } from '../lib/router';
 import { txRow } from '../lib/tx';
+import PremiumOffer from '../components/PremiumOffer';
 import { Chip, RowIcon } from '../components/ui';
 
 const STATUS_TONE = { transcribing: 'info', cropping: 'info', queued: 'neutral', failed: 'error', stopped: 'warning', recording: 'live' };
@@ -81,6 +82,8 @@ export default function DashboardScreen( { connected } ) {
 						: __( 'Transcribe, broadcast and translate your audio and video with VocalStack.', 'vocalstack' ) }
 				</div>
 			</div>
+
+			{ connected && <PremiumOffer /> }
 
 			{ ! connected && (
 				<Notice status="warning" isDismissible={ false }>

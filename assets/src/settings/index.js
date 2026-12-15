@@ -11,6 +11,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { vs } from './lib/api';
 import { navigate, useRoute } from './lib/router';
 import MediaTab from './MediaTab';
+import PremiumOffer from './components/PremiumOffer';
 import BroadcastDetail from './screens/BroadcastDetail';
 import BroadcastsList from './screens/BroadcastsList';
 import SettingsScreen from './screens/SettingsScreen';
@@ -63,7 +64,12 @@ function Screen( { route, connected, onConnection } ) {
 		case 'live':
 			return <LiveScreen key={ route.id } broadcastId={ route.id } />;
 		case 'media':
-			return <MediaTab />;
+			return (
+				<>
+					{ connected && <PremiumOffer compact /> }
+					<MediaTab />
+				</>
+			);
 		case 'widgets':
 			return <WidgetsScreen />;
 		case 'speakers':

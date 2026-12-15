@@ -23,7 +23,7 @@ defined( 'ABSPATH' ) || exit;
  * - `GET  media/{id}`: the attachment's state, brought up to date (the admin polls this).
  * - `POST media/{id}/transcribe`, `POST media/{id}/stop`.
  * - `POST media/{id}/transcript`: save an edited transcript.
- * - `GET|POST settings`, `POST settings/test`, `GET balance`: for administrators.
+ * - `GET|POST settings`, `POST settings/test`, `GET balance`, `GET plans/offer`: for administrators.
  */
 final class Routes {
 
@@ -155,6 +155,15 @@ final class Routes {
 					'callback'            => array( self::class, 'update_settings' ),
 					'permission_callback' => array( self::class, 'can_manage' ),
 				),
+			)
+		);
+		register_rest_route(
+			self::NS,
+			'/plans/offer',
+			array(
+				'methods'             => 'GET',
+				'callback'            => fn() => rest_ensure_response( \VocalStack\WP\Plans::offer() ),
+				'permission_callback' => array( self::class, 'can_view' ),
 			)
 		);
 		register_rest_route(

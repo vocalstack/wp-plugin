@@ -185,7 +185,15 @@ final class ConnectTest extends TestCase {
 		wp_get_current_user()->add_cap( 'vocalstack_manage' );
 
 		$this->assertSame( 403, $this->post( '/connect' )->get_status() );
-		$this->assertSame( 'error', Connect::finish( array( 'state' => 'x', 'code' => 'c' ) )['status'] );
+		$this->assertSame(
+			'error',
+			Connect::finish(
+				array(
+					'state' => 'x',
+					'code'  => 'c',
+				)
+			)['status']
+		);
 		$this->assertSame( 'vs_key_test', Settings::api_key() );
 	}
 
@@ -201,7 +209,12 @@ final class ConnectTest extends TestCase {
 			)
 		);
 
-		$outcome = Connect::finish( array( 'state' => $query['state'], 'code' => 'code_1' ) );
+		$outcome = Connect::finish(
+			array(
+				'state' => $query['state'],
+				'code'  => 'code_1',
+			)
+		);
 
 		$this->assertSame( 'success', $outcome['status'] );
 		$this->assertStringContainsString( 'North Radio', $outcome['text'] );
@@ -230,9 +243,19 @@ final class ConnectTest extends TestCase {
 	public function test_a_state_works_once(): void {
 		$query = $this->start();
 		$this->vocalstack_issues( 'vs_key_fromconnect', null );
-		Connect::finish( array( 'state' => $query['state'], 'code' => 'code_1' ) );
+		Connect::finish(
+			array(
+				'state' => $query['state'],
+				'code'  => 'code_1',
+			)
+		);
 
-		$again = Connect::finish( array( 'state' => $query['state'], 'code' => 'code_2' ) );
+		$again = Connect::finish(
+			array(
+				'state' => $query['state'],
+				'code'  => 'code_2',
+			)
+		);
 
 		$this->assertSame( 'error', $again['status'] );
 		$this->assertCount( 1, $this->http->sent );
@@ -242,7 +265,12 @@ final class ConnectTest extends TestCase {
 		$this->start();
 		$this->vocalstack_issues( 'vs_key_stolen', null );
 
-		$outcome = Connect::finish( array( 'state' => 'someone-elses-state', 'code' => 'code_1' ) );
+		$outcome = Connect::finish(
+			array(
+				'state' => 'someone-elses-state',
+				'code'  => 'code_1',
+			)
+		);
 
 		$this->assertSame( 'error', $outcome['status'] );
 		$this->assertSame( array(), $this->http->sent );
@@ -252,7 +280,15 @@ final class ConnectTest extends TestCase {
 	public function test_a_callback_nobody_started_is_refused(): void {
 		$this->vocalstack_issues( 'vs_key_stolen', null );
 
-		$this->assertSame( 'error', Connect::finish( array( 'state' => '', 'code' => 'code_1' ) )['status'] );
+		$this->assertSame(
+			'error',
+			Connect::finish(
+				array(
+					'state' => '',
+					'code'  => 'code_1',
+				)
+			)['status']
+		);
 		$this->assertSame( 'error', Connect::finish( array( 'code' => 'code_1' ) )['status'] );
 		$this->assertSame( array(), $this->http->sent );
 		$this->assertSame( 'vs_key_test', Settings::api_key() );
@@ -263,15 +299,35 @@ final class ConnectTest extends TestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$this->vocalstack_issues( 'vs_key_stolen', null );
 
-		$this->assertSame( 'error', Connect::finish( array( 'state' => $query['state'], 'code' => 'code_1' ) )['status'] );
+		$this->assertSame(
+			'error',
+			Connect::finish(
+				array(
+					'state' => $query['state'],
+					'code'  => 'code_1',
+				)
+			)['status']
+		);
 		$this->assertSame( 'vs_key_test', Settings::api_key() );
 	}
 
 	public function test_cancel_keeps_the_key_in_use(): void {
-		Workspace::remember( array( 'workspace' => array( 'id' => 'ws_old', 'name' => 'Old' ) ) );
+		Workspace::remember(
+			array(
+				'workspace' => array(
+					'id'   => 'ws_old',
+					'name' => 'Old',
+				),
+			)
+		);
 		$query = $this->start();
 
-		$outcome = Connect::finish( array( 'state' => $query['state'], 'error' => 'access_denied' ) );
+		$outcome = Connect::finish(
+			array(
+				'state' => $query['state'],
+				'error' => 'access_denied',
+			)
+		);
 
 		$this->assertSame( 'info', $outcome['status'] );
 		$this->assertSame( array(), $this->http->sent );
@@ -280,7 +336,14 @@ final class ConnectTest extends TestCase {
 	}
 
 	public function test_a_refused_code_keeps_the_key_in_use(): void {
-		Workspace::remember( array( 'workspace' => array( 'id' => 'ws_old', 'name' => 'Old' ) ) );
+		Workspace::remember(
+			array(
+				'workspace' => array(
+					'id'   => 'ws_old',
+					'name' => 'Old',
+				),
+			)
+		);
 		$query = $this->start();
 		$this->http->on(
 			'POST',
@@ -292,7 +355,12 @@ final class ConnectTest extends TestCase {
 			)
 		);
 
-		$outcome = Connect::finish( array( 'state' => $query['state'], 'code' => 'spent' ) );
+		$outcome = Connect::finish(
+			array(
+				'state' => $query['state'],
+				'code'  => 'spent',
+			)
+		);
 
 		$this->assertSame( 'error', $outcome['status'] );
 		$this->assertStringContainsString( 'This code has expired.', $outcome['text'] );
@@ -304,7 +372,15 @@ final class ConnectTest extends TestCase {
 		$query = $this->start();
 		$this->http->on( 'POST', '/v1/connect/token', 200, array( 'token_type' => 'api_key' ) );
 
-		$this->assertSame( 'error', Connect::finish( array( 'state' => $query['state'], 'code' => 'code_1' ) )['status'] );
+		$this->assertSame(
+			'error',
+			Connect::finish(
+				array(
+					'state' => $query['state'],
+					'code'  => 'code_1',
+				)
+			)['status']
+		);
 		$this->assertSame( 'vs_key_test', Settings::api_key() );
 	}
 
@@ -312,7 +388,12 @@ final class ConnectTest extends TestCase {
 		$query = $this->start();
 		$this->vocalstack_issues( 'vs_key_fromconnect', null );
 
-		$outcome = Connect::finish( array( 'state' => $query['state'], 'code' => 'code_1' ) );
+		$outcome = Connect::finish(
+			array(
+				'state' => $query['state'],
+				'code'  => 'code_1',
+			)
+		);
 
 		$this->assertSame( 'success', $outcome['status'] );
 		$this->assertSame( 'vs_key_fromconnect', Settings::api_key() );

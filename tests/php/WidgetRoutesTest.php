@@ -364,7 +364,7 @@ final class WidgetRoutesTest extends \WP_UnitTestCase {
 		$this->assertNull( $off['video'] );
 	}
 
-		public function test_a_player_saved_with_a_recording_id_says_it_is_not_available(): void {
+	public function test_a_player_saved_with_a_recording_id_says_it_is_not_available(): void {
 		$ticket = Widgets::ticket(
 			'player',
 			Widgets::options(

@@ -82,7 +82,15 @@ final class FoundationsTest extends \WP_UnitTestCase {
 	public function test_a_speaker_is_only_renamed_through_the_pass_through(): void {
 		$this->admin();
 		$request = new \WP_REST_Request( 'PATCH', '/vocalstack/v1/api/speakers/sp_1' );
-		$request->set_body( (string) wp_json_encode( array( 'name' => 'Ana', 'consent' => true, 'enabled' => true ) ) );
+		$request->set_body(
+			(string) wp_json_encode(
+				array(
+					'name'    => 'Ana',
+					'consent' => true,
+					'enabled' => true,
+				)
+			)
+		);
 		$request->set_header( 'content-type', 'application/json' );
 
 		rest_get_server()->dispatch( $request );

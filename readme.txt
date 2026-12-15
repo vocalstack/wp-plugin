@@ -55,6 +55,7 @@ What is sent, and when:
 * Admin screens (Transcriptions, Broadcasts): your administrators' actions are sent to VocalStack through your server: listing, searching, creating, renaming, tagging, correcting, translating, summarising, sharing, exporting, archiving and deleting transcriptions and broadcasts, and rendering spoken translations.
 * Connecting or testing your key, opening the VocalStack page, and the Remaining and Usage cards: the key's name, its workspace (name and icon), plan, balance and what the account spent per day are read. The workspace's icon is an image your administrators' browsers load from VocalStack.
 * VocalStack's public API description (`/v1/openapi.json`) is read about twice a day (hourly while it can't be read), with no account data, to learn which transcription settings the API accepts.
+* VocalStack's public plan list (`/v1/billing/plans`) is read about twice a day (hourly while it can't be read), with no account data, to show administrators what the next plan up allows.
 * Support screen: what an administrator writes to VocalStack support (subject and message), with the plugin's name and version, the first 64 characters of their browser's user agent and the admin language, so support knows where it came from. Answers are read from VocalStack.
 * Speakers screen: renaming, archiving, restoring and deleting the people your workspace saved in VocalStack.
 * One-click Connect: when an administrator presses Connect VocalStack or Change, their browser opens [VocalStack's dashboard](https://app.vocalstack.com/) with your site's name and the address to come back to. After they approve, your server exchanges the code VocalStack sent back for an API key. Disconnect asks VocalStack to revoke that key.
@@ -103,6 +104,7 @@ One-click Connect needs a site served over https (or a local site on localhost).
 = 0.8.0 =
 * Media Library tab: tick several files (or all on the page) to transcribe, stop, edit (title, caption and description of each, in one dialog) or download their transcripts as one text file. When more files start than your VocalStack plan transcribes at once, the tab says how many start now and how many wait their turn at VocalStack.
 * Out-of-date warnings: a new patch version is mentioned on the Plugins and VocalStack screens, a new minor version is a warning on every admin screen (dismissible until the next one), and a new major version turns the plugin off until it is updated: the VocalStack page leads to the update, widgets and transcripts are hidden from visitors, and no new transcription starts (those already running finish). The newer version comes from WordPress's own update check.
+* Dashboard and Media Library tab: for accounts with a plan to move up to, a comparison of what it allows next to theirs (transcriptions at once and per hour, how fast live transcriptions start, file size, length, what is kept, and the monthly price and credit). Every name and number comes from VocalStack's plan list.
 * An offer to turn on WordPress's automatic updates for VocalStack, on the VocalStack and Plugins screens. The plugin never turns them on by itself.
 
 = 0.7.0 =

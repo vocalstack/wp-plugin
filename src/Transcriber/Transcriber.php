@@ -31,6 +31,13 @@ interface Transcriber {
 	public function billing(): array;
 
 	/**
+	 * The plans anyone can choose and what each allows, `GET /v1/billing/plans`.
+	 *
+	 * @return array<string, mixed> A PlanList.
+	 */
+	public function plans(): array;
+
+	/**
 	 * Start a transcription, `POST /v1/transcriptions`.
 	 *
 	 * @param Source               $source          Where the audio comes from.

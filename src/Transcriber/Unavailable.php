@@ -42,6 +42,15 @@ final class Unavailable implements Transcriber {
 	/**
 	 * Refuses.
 	 *
+	 * @throws TranscriberError Always.
+	 */
+	public function plans(): array {
+		throw $this->refuse();
+	}
+
+	/**
+	 * Refuses.
+	 *
 	 * @param Source               $source          Unused.
 	 * @param string               $name            Unused.
 	 * @param string               $idempotency_key Unused.
