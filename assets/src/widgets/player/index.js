@@ -273,6 +273,8 @@ async function broadcast( root, config, view, media ) {
 	};
 
 	const goLive = ( transcriptionId ) => {
+		// A listener hearing the spoken translation keeps hearing it in the broadcast's next recording.
+		const voiceWasOn = Boolean( lc?.queue.playing );
 		isLive = true;
 		liveId = transcriptionId;
 		recordingShown = false;
@@ -367,6 +369,17 @@ async function broadcast( root, config, view, media ) {
 			audio: ( bytes ) => audio?.push( bytes ),
 			ended: endLive,
 		} );
+		// A new recording numbers its lines from 0 again: the last one's clips must
+		// not stand for them (VoiceQueue drops a clip it already holds).
+		if ( lc ) {
+			lc.queue.live();
+			if ( voicedLang() ) {
+				listener.send( { type: 'subscribe.update', background: bedWanted } );
+				if ( voiceWasOn ) {
+					lc.queue.resume();
+				}
+			}
+		}
 	};
 
 	/**

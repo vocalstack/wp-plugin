@@ -163,4 +163,15 @@ describe( 'VoiceQueue picking a line live', () => {
 		queue.resume();
 		expect( heard() ).toEqual( [ 's1p0' ] );
 	} );
+
+	it( 'reads the next recording, whose lines are numbered from 0 again, after live()', () => {
+		queue.push( clip( 0 ) );
+		queue.el.end();
+		queue.push( clip( 1 ) );
+		queue.el.end();
+		queue.live(); // The broadcast's next recording (what goLive does).
+		queue.resume();
+		expect( queue.push( { id: 0, part: 0, src: 'next0' } ) ).toBe( true );
+		expect( heard() ).toEqual( [ 's0p0', 's1p0', 'next0' ] );
+	} );
 } );
