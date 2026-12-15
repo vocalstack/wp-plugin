@@ -21,6 +21,10 @@ export const WINDOW_S = 120;
 const DRIFT_S = 1.5;
 /** Pieces this far behind what is playing are forgotten. */
 const KEEP_BEHIND_S = 30;
+// Most decoded audio kept ahead of the playing position, or before anything
+// plays: about 1 MB a second decoded, so a broadcast heard for an hour must
+// not keep its whole background. Older pieces are asked for again if needed.
+const KEEP_MAX_S = 180;
 const GAIN = 0.55;
 
 /**
@@ -187,6 +191,7 @@ export default class Background {
 				const piece = { startS, endS: typeof endS === 'number' ? endS : startS + buffer.duration, buffer };
 				this.pieces.set( startS, piece );
 				this.schedule( piece );
+				this.prune();
 			} )
 			.catch( () => {} );
 	}
@@ -268,6 +273,25 @@ export default class Background {
 			}
 		};
 		this.sources.set( piece.startS, source );
+	}
+
+	/** Drop what has played, and keep at most KEEP_MAX_S of what is held. */
+	prune() {
+		const rec = this.now();
+		if ( rec !== null ) {
+			this.forget( rec );
+		}
+		let newest = -Infinity;
+		this.pieces.forEach( ( p ) => {
+			newest = Math.max( newest, p.endS );
+		} );
+		this.pieces.forEach( ( p, key ) => {
+			if ( p.endS < newest - KEEP_MAX_S && ! this.sources.has( key ) ) {
+				this.pieces.delete( key );
+				// Gone: a later align() may ask for this stretch again.
+				this.asked.delete( windowOf( p.startS ) );
+			}
+		} );
 	}
 
 	forget( rec ) {
