@@ -60,6 +60,23 @@ export default class Background {
 		this.readyUntilS = 0;
 		this.asked = new Map(); // window → untilS answered (or -1 while waiting)
 		this.enabled = true;
+		// Silent until the next line is read (the voice was paused, or the original audio plays instead).
+		this.hushed = false;
+	}
+
+	/**
+	 * Stop what plays and play nothing more until a line is read again
+	 * (align()): the listener paused the voice, or hears the original instead.
+	 */
+	hush() {
+		this.hushed = true;
+		this.anchor = null;
+		this.sources.forEach( ( s ) => {
+			try {
+				s.stop();
+			} catch {}
+		} );
+		this.sources.clear();
 	}
 
 	/** Start the audio context; call from a click so the browser lets it play. */
@@ -207,6 +224,7 @@ export default class Background {
 		if ( ! this.ctx || typeof startS !== 'number' || ! Number.isFinite( startS ) ) {
 			return;
 		}
+		this.hushed = false;
 		const at = this.now();
 		if ( at !== null && Math.abs( at - startS ) < DRIFT_S ) {
 			return;
@@ -246,7 +264,7 @@ export default class Background {
 	}
 
 	schedule( piece ) {
-		if ( ! this.anchor || ! this.ctx || this.sources.has( piece.startS ) ) {
+		if ( this.hushed || ! this.anchor || ! this.ctx || this.sources.has( piece.startS ) ) {
 			return;
 		}
 		const now = this.ctx.currentTime;

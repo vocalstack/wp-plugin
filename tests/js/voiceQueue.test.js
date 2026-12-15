@@ -97,3 +97,38 @@ describe( 'VoiceQueue live pieces', () => {
 		expect( queue.has( 2 ) ).toBe( false );
 	} );
 } );
+
+describe( 'VoiceQueue picking a line live', () => {
+	it( 'keeps reading the picked line when the next live clip arrives', () => {
+		queue.push( clip( 1 ) );
+		queue.el.end();
+		queue.push( clip( 2 ) );
+		queue.el.end(); // Everything said was heard: waiting for the next clip.
+		queue.playFrom( 1 );
+		expect( queue.current ).toBe( 1 );
+		queue.push( clip( 3 ) );
+		expect( queue.current ).toBe( 1 );
+		queue.el.end();
+		expect( queue.current ).toBe( 2 );
+	} );
+
+	it( 'is not cut off by a wait for the rest of another line', () => {
+		queue.push( clip( 1 ) );
+		queue.el.end();
+		queue.push( clip( 2, 0, true ) );
+		queue.el.end(); // Waiting for the rest of line 2.
+		queue.playFrom( 1 );
+		jest.advanceTimersByTime( HOLD_MS + 1000 );
+		expect( queue.current ).toBe( 1 );
+	} );
+
+	it( 'does not play the last clip again on resume after hearing everything', () => {
+		queue.push( clip( 1 ) );
+		queue.el.end();
+		queue.pause();
+		queue.resume();
+		expect( heard() ).toEqual( [ 's1p0' ] );
+		queue.push( clip( 2 ) );
+		expect( heard() ).toEqual( [ 's1p0', 's2p0' ] );
+	} );
+} );

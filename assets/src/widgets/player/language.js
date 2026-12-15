@@ -46,6 +46,7 @@ export default function languages( root, config, view, media, source ) {
 			source.spoken?.( id );
 		},
 		state: ( state ) => {
+			source.voiceState?.( state );
 			label( state === 'playing' || state === 'waiting' );
 			if ( state === 'waiting' ) {
 				status( line, __( 'Speaking…', 'vocalstack' ) );

@@ -375,6 +375,12 @@ async function broadcast( root, config, view, media ) {
 		transcription: () => ( isLive ? liveId : source.last?.transcriptionId ) || '',
 		isLive: () => isLive,
 		live: liveLanguage,
+		// The background plays only under the voice: paused or ended, it stops too.
+		voiceState: ( state ) => {
+			if ( state === 'paused' || state === 'ended' ) {
+				bed?.hush();
+			}
+		},
 		// The background follows the line being read.
 		spoken: ( id ) => {
 			const s = id === null ? null : raw.get( id );
@@ -395,8 +401,9 @@ async function broadcast( root, config, view, media ) {
 		showBedToggle();
 	} );
 	lc?.speak.addEventListener( 'click', () => {
-		// A click lets the background's audio start.
-		if ( isLive && voicedLang() ) {
+		// A click that resumes the voice lets the background's audio start (the
+		// queue handled the click first: `playing` is what it does now).
+		if ( isLive && voicedLang() && lc?.queue.playing ) {
 			bed?.start();
 		}
 		// Hearing the translation replaces hearing the original live audio.
@@ -418,6 +425,8 @@ async function broadcast( root, config, view, media ) {
 			listen.textContent = __( 'Listen live', 'vocalstack' );
 			return;
 		}
+		// The original live audio already holds the music and room sound.
+		bed?.hush();
 		audio = new LiveAudio();
 		try {
 			await audio.start();

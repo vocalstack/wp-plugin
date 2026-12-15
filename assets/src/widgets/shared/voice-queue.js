@@ -204,6 +204,11 @@ export default class VoiceQueue {
 			return;
 		}
 		this.playingNow = true;
+		if ( this.starved ) {
+			// Live and everything said was heard: the next clip plays when it comes (push), not the last one again.
+			this.on.state?.( 'waiting' );
+			return;
+		}
 		this.el.play().catch( () => {} );
 		this.on.state?.( 'playing' );
 	}
@@ -272,6 +277,12 @@ export default class VoiceQueue {
 		if ( ! item ) {
 			return;
 		}
+		// Playing a line ends any wait: for the next clip (starved) or for the
+		// rest of a line spoken in pieces (holding), which would otherwise move on
+		// from a line the listener just picked.
+		clearTimeout( this.holdTimer );
+		this.holding = null;
+		this.starved = false;
 		const previous = this.items[ this.index ]?.id;
 		this.index = index;
 		this.el.src = item.src;
