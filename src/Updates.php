@@ -82,16 +82,35 @@ final class Updates {
 		}
 		$php = (string) ( $entry->requires_php ?? '' );
 		if ( '' !== $php && ! is_php_version_compatible( $php ) ) {
-			/* translators: %s: PHP version */
-			return sprintf( __( 'It needs PHP %s or later, and this site runs an older PHP: ask your host to update PHP first.', 'vocalstack' ), $php );
+			return 'php';
 		}
 		$wp = (string) ( $entry->requires ?? '' );
 		if ( '' !== $wp && ! is_wp_version_compatible( $wp ) ) {
-			/* translators: %s: WordPress version */
-			return sprintf( __( 'It needs WordPress %s or later: update WordPress first.', 'vocalstack' ), $wp );
+			return 'WordPress';
 		}
 		if ( ! wp_is_file_mod_allowed( 'capability_update_core' ) ) {
-			return __( 'Plugins can’t be updated from this dashboard: whoever deploys this site needs to install it.', 'vocalstack' );
+			return 'file_mods';
+		}
+		return '';
+	}
+
+	/**
+	 * What blocked_by() means, in words. Separate so the plugin's start-up
+	 * check loads no translations (WordPress warns when that happens early).
+	 *
+	 * @param string $code From blocked_by().
+	 */
+	private static function blocked_text( string $code ): string {
+		$entry = self::entry();
+		switch ( $code ) {
+			case 'php':
+				/* translators: %s: PHP version */
+				return sprintf( __( 'It needs PHP %s or later, and this site runs an older PHP: ask your host to update PHP first.', 'vocalstack' ), (string) ( $entry->requires_php ?? '' ) );
+			case 'WordPress':
+				/* translators: %s: WordPress version */
+				return sprintf( __( 'It needs WordPress %s or later: update WordPress first.', 'vocalstack' ), (string) ( $entry->requires ?? '' ) );
+			case 'file_mods':
+				return __( 'Plugins can’t be updated from this dashboard: whoever deploys this site needs to install it.', 'vocalstack' );
 		}
 		return '';
 	}
@@ -257,7 +276,9 @@ final class Updates {
 		$level  = self::level( VOCALSTACK_VERSION, $latest );
 		if ( 'none' !== $level && self::shows_on_this_screen( $level ) ) {
 			$dismissed = (string) get_user_meta( get_current_user_id(), self::DISMISSED, true );
-			if ( 'major' === $level || $dismissed !== $latest ) {
+			// A major version that locks can't be put away; one this site can't install yet can.
+			$sticky = 'major' === $level && '' === self::blocked_by();
+			if ( $sticky || $dismissed !== $latest ) {
 				self::print_update( $level, (string) $latest );
 			}
 		}
@@ -285,7 +306,7 @@ final class Updates {
 			'major' => __( 'VocalStack is turned off until you update it. Version %1$s is required (you have %2$s): transcripts, widgets and the VocalStack page are unavailable until then.', 'vocalstack' ),
 		)[ $level ];
 		// A major version this site can't install yet: warned, not turned off.
-		$blocked = 'major' === $level ? self::blocked_by() : '';
+		$blocked = 'major' === $level ? self::blocked_text( self::blocked_by() ) : '';
 		if ( '' !== $blocked ) {
 			/* translators: 1: new version, 2: installed version */
 			$text = __( 'VocalStack %1$s is out (you have %2$s), and this version may soon stop working with VocalStack.', 'vocalstack' ) . ' ' . $blocked;
@@ -294,7 +315,8 @@ final class Updates {
 		echo esc_html( sprintf( $text, $latest, VOCALSTACK_VERSION ) );
 		echo '</p><p>';
 		if ( '' !== $blocked ) {
-			echo '</p></div>';
+			// Nothing to click here that would work, so it can be put away until the next version.
+			echo '<a href="' . esc_url( self::action_url( 'dismiss', $latest ) ) . '">' . esc_html__( 'Not now', 'vocalstack' ) . '</a></p></div>';
 			return;
 		}
 		if ( current_user_can( 'update_plugins' ) ) {

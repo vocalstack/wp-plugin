@@ -92,6 +92,10 @@ final class UpdatesTest extends TestCase {
 		$this->assertStringContainsString( 'notice-error', $html );
 		$this->assertStringContainsString( 'PHP 99.0', $html );
 		$this->assertStringNotContainsString( 'Update now', $html, 'an update that would fail is not offered' );
+		$this->assertStringContainsString( 'Not now', $html, 'a warning that can only wait can be put away' );
+		update_user_meta( get_current_user_id(), Updates::DISMISSED, $major );
+		$this->assertStringNotContainsString( 'vocalstack-update-notice', $this->notices() );
+		delete_user_meta( get_current_user_id(), Updates::DISMISSED );
 
 		// Or a WordPress it doesn't run.
 		$this->offer( $major, array( 'requires' => '99.0' ) );
