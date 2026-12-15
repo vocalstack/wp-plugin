@@ -79,7 +79,7 @@ export function perHourRows( offer ) {
 	const next = { plan: up.name, note: '', value: up.limits.createsPerHour, you: false, up: true };
 	if ( offer.hasPaid === false && unpaid !== null && unpaid !== undefined && ( paid === null || unpaid < paid ) ) {
 		return [
-			{ plan: cur.name, note: __( 'Free credit only (now)', 'vocalstack' ), value: unpaid, you: true, up: false },
+			{ plan: cur.name, note: __( 'Free credit only', 'vocalstack' ), value: unpaid, you: true, up: false },
 			{ plan: cur.name, note: __( 'After your first top-up', 'vocalstack' ), value: paid, you: false, up: false },
 			next,
 		];
@@ -87,27 +87,62 @@ export function perHourRows( offer ) {
 	return [ { plan: cur.name, note: '', value: paid, you: true, up: false }, next ];
 }
 
-/** Dots, `lit` of them on: transcriptions running side by side. */
+
+const count = ( n ) => Number( n ).toLocaleString();
+
+/**
+ * The account's own limit against the next plan's, as one sentence each, so
+ * the gap is the headline. The hourly limit leads when it is the one that
+ * grows; otherwise how many run at once.
+ *
+ * @param {Object}      p
+ * @param {string}      p.kind  'hour' or 'once'.
+ * @param {number}      p.mine  The account's limit.
+ * @param {number|null} p.next  The next plan's; null for no limit.
+ * @param {string}      p.plan  The next plan's name.
+ * @return {string[]} Two lines.
+ */
+function gapLines( { kind, mine, next, plan } ) {
+	if ( kind === 'hour' ) {
+		return [
+			sprintf( /* translators: %s: how many transcriptions the account can start in an hour */ _n( 'You can start %s transcription an hour.', 'You can start %s transcriptions an hour.', mine, 'vocalstack' ), count( mine ) ),
+			next === null
+				? sprintf( /* translators: %s: plan name */ __( '%s has no hourly limit.', 'vocalstack' ), plan )
+				: sprintf( /* translators: 1: plan name, 2: how many transcriptions that plan can start in an hour */ __( '%1$s starts %2$s.', 'vocalstack' ), plan, count( next ) ),
+		];
+	}
+	return [
+		sprintf( /* translators: %s: how many transcriptions the account can run at the same time */ _n( 'You can run %s transcription at once.', 'You can run %s transcriptions at once.', mine, 'vocalstack' ), count( mine ) ),
+		next === null
+			? sprintf( /* translators: %s: plan name */ __( '%s has no limit.', 'vocalstack' ), plan )
+			: sprintf( /* translators: 1: plan name, 2: how many transcriptions that plan runs at the same time */ __( '%1$s runs %2$s.', 'vocalstack' ), plan, count( next ) ),
+	];
+}
+
+/** Dots, `lit` of them: transcriptions running side by side. */
 function Dots( { lit, unlimited } ) {
 	const n = unlimited ? MAX_DOTS : Math.min( lit, MAX_DOTS );
 	return (
 		<span className="vs-premium__dots" aria-hidden="true">
 			{ Array.from( { length: n }, ( _, i ) => (
-				<i key={ i } style={ { animationDelay: `${ Math.min( i, 40 ) * 18 }ms` } } />
+				<i key={ i } style={ { animationDelay: `${ 120 + Math.min( i, 40 ) * 14 }ms` } } />
 			) ) }
 		</span>
 	);
 }
 
-/** A bar as long as `value` against `most`. */
-function Bar( { value, most } ) {
-	const pct = value === null ? 100 : Math.max( 4, Math.round( ( value / most ) * 100 ) );
+/** A bar as long as `value` against `most`; a sliver stays visible. */
+function Bar( { value, most, delay = 0 } ) {
+	const pct = value === null ? 100 : Math.max( 1, ( value / most ) * 100 );
 	return (
 		<span className="vs-premium__bar" aria-hidden="true">
-			<i style={ { width: `${ pct }%` } } />
+			<i style={ { width: `${ pct }%`, animationDelay: `${ delay }ms` } } />
 		</span>
 	);
 }
+
+/** A row's state as a class list. */
+const rowClass = ( base, r ) => [ base, r.up && 'is-up', r.you && 'is-you' ].filter( Boolean ).join( ' ' );
 
 /**
  * @param {Object}  props
@@ -132,14 +167,25 @@ export default function PremiumOffer( { compact = false } ) {
 	const factor = times( atOnce[ 0 ], atOnce[ 1 ] );
 	const mostPerHour = Math.max( ...hourRows.map( ( r ) => r.value ).filter( ( v ) => v !== null ), 1 );
 	const faster = startRank( up.warmStart ) > startRank( cur.warmStart );
+	const titleId = compact ? 'vs-premium-title-compact' : 'vs-premium-title';
 
-	const headline = factor
-		? sprintf( /* translators: 1: how many times more, 2: plan name */ __( 'Transcribe %1$s more at once with %2$s', 'vocalstack' ), factor, up.name )
-		: sprintf( /* translators: %s: plan name */ __( 'Do more with %s', 'vocalstack' ), up.name );
-	const price =
-		up.monthlyCredit > 0
-			? sprintf( /* translators: 1: price, 2: credit */ __( '%1$s a month, with %2$s of transcription credit included every month.', 'vocalstack' ), money( up.priceMonth ), money( up.monthlyCredit ) )
-			: sprintf( /* translators: %s: price */ __( '%s a month.', 'vocalstack' ), money( up.priceMonth ) );
+	let headline;
+	if ( hourFactor ) {
+		headline = gapLines( { kind: 'hour', mine: yours.value, next: up.limits.createsPerHour, plan: up.name } );
+	} else if ( factor ) {
+		headline = gapLines( { kind: 'once', mine: atOnce[ 0 ], next: atOnce[ 1 ], plan: up.name } );
+	} else {
+		headline = [ sprintf( /* translators: %s: plan name */ __( 'Do more with %s', 'vocalstack' ), up.name ) ];
+	}
+
+	let price;
+	if ( up.monthlyCredit > 0 && up.monthlyCredit >= up.priceMonth ) {
+		price = sprintf( /* translators: 1: monthly price, 2: transcription credit included each month */ __( '%1$s a month, paid back as %2$s of transcription credit every month.', 'vocalstack' ), money( up.priceMonth ), money( up.monthlyCredit ) );
+	} else if ( up.monthlyCredit > 0 ) {
+		price = sprintf( /* translators: 1: monthly price, 2: transcription credit included each month */ __( '%1$s a month, with %2$s of transcription credit included every month.', 'vocalstack' ), money( up.priceMonth ), money( up.monthlyCredit ) );
+	} else {
+		price = sprintf( /* translators: %s: monthly price */ __( '%s a month.', 'vocalstack' ), money( up.priceMonth ) );
+	}
 
 	// The rest of what changes, each only when the next plan has more.
 	const more = [
@@ -159,88 +205,130 @@ export default function PremiumOffer( { compact = false } ) {
 		] );
 	}
 
+	const chip = ( ratio ) => ratio && <span className="vs-premium__chip">{ sprintf( /* translators: 1: how many times more, 2: plan name */ __( '%1$s more with %2$s', 'vocalstack' ), ratio, up.name ) }</span>;
+	const nowTag = <span className="vs-premium__now">{ __( 'Your limit now', 'vocalstack' ) }</span>;
+
+	const perHour = (
+		<div className="vs-premium__metric vs-premium__hour">
+			<div className="vs-premium__metric-head">
+				<h3>{ __( 'Transcriptions you can start in an hour', 'vocalstack' ) }</h3>
+				{ chip( hourFactor ) }
+			</div>
+			{ hourRows.map( ( r, i ) => (
+				<div key={ i } className={ rowClass( 'vs-premium__row', r ) }>
+					<span className="vs-premium__plan">
+						<b>{ r.plan }</b>
+						{ r.note && <span>{ r.note }</span> }
+						{ r.you && nowTag }
+					</span>
+					<Bar value={ r.value } most={ mostPerHour } delay={ i * 160 } />
+					<strong>{ limitText( r.value, count ) }</strong>
+				</div>
+			) ) }
+		</div>
+	);
+
+	const concurrent = (
+		<div className="vs-premium__metric vs-premium__once">
+			<div className="vs-premium__metric-head">
+				<h3>{ __( 'Transcriptions running at once', 'vocalstack' ) }</h3>
+				{ chip( factor ) }
+			</div>
+			{ [
+				{ plan: cur.name, value: atOnce[ 0 ], you: true, up: false },
+				{ plan: up.name, value: atOnce[ 1 ], you: false, up: true },
+			].map( ( r ) => (
+				<div key={ r.plan } className={ rowClass( 'vs-premium__row', r ) }>
+					<span className="vs-premium__plan">
+						<b>{ r.plan }</b>
+					</span>
+					<Dots lit={ r.value ?? MAX_DOTS } unlimited={ r.value === null } />
+					<strong>{ limitText( r.value, count ) }</strong>
+				</div>
+			) ) }
+			{ atOnce[ 1 ] > MAX_DOTS && <small>{ sprintf( /* translators: %d: dots */ __( 'One dot each, up to %d drawn.', 'vocalstack' ), MAX_DOTS ) }</small> }
+		</div>
+	);
+
+	const start = faster && ! compact && (
+		<div className="vs-premium__metric vs-premium__speed">
+			<div className="vs-premium__metric-head">
+				<h3>{ __( 'Live transcription start', 'vocalstack' ) }</h3>
+			</div>
+			<div className="vs-premium__row is-you">
+				<span className="vs-premium__plan">
+					<b>{ cur.name }</b>
+				</span>
+				<span className="vs-premium__start">{ START[ cur.warmStart ] ?? cur.warmStart }</span>
+			</div>
+			<div className="vs-premium__row is-up">
+				<span className="vs-premium__plan">
+					<b>{ up.name }</b>
+				</span>
+				<span className="vs-premium__start">
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />
+					</svg>
+					{ START[ up.warmStart ] ?? up.warmStart }
+				</span>
+			</div>
+			<small>{ __( 'A warm engine starts transcribing sooner than a cold one.', 'vocalstack' ) }</small>
+		</div>
+	);
+
 	return (
-		<section className={ `vs-premium${ compact ? ' is-compact' : '' }` } aria-labelledby="vs-premium-title">
-			<div className="vs-premium__glow" aria-hidden="true" />
-			<header className="vs-premium__head">
-				<span className="vs-premium__eyebrow">{ sprintf( /* translators: %s: plan name */ __( 'You are on %s', 'vocalstack' ), cur.name ) }</span>
-				<h2 id="vs-premium-title">{ headline }</h2>
-				<p>{ price }</p>
-			</header>
+		<section className={ `vs-premium${ compact ? ' is-compact' : '' }` } aria-labelledby={ titleId }>
+			<div className="vs-premium__inner">
+				<header className="vs-premium__head">
+					<h2 id={ titleId }>
+						{ headline.map( ( line, i ) => (
+							<span key={ i }>{ line } </span>
+						) ) }
+					</h2>
+					<p>{ price }</p>
+					<div className="vs-premium__cta">
+						<a className="vs-premium__button" href={ url } target="_blank" rel="noopener noreferrer">
+							{ up.priceMonth > 0
+								? sprintf( /* translators: 1: plan name, 2: monthly price */ __( 'Get %1$s for %2$s a month', 'vocalstack' ), up.name, money( up.priceMonth ) )
+								: sprintf( /* translators: %s: plan name */ __( 'Get %s', 'vocalstack' ), up.name ) }
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<path d="M7 17 17 7M9 7h8v8" />
+							</svg>
+							<span className="screen-reader-text"> { __( '(opens in a new tab)', 'vocalstack' ) }</span>
+						</a>
+						<span className="vs-premium__aside">{ __( 'Opens your VocalStack billing page.', 'vocalstack' ) }</span>
+					</div>
+				</header>
 
-			<div className="vs-premium__compare">
-				<div className="vs-premium__metric">
-					<h3>{ __( 'Transcriptions at once', 'vocalstack' ) }</h3>
-					<div className="vs-premium__row">
-						<span className="vs-premium__plan">{ cur.name }</span>
-						<Dots lit={ atOnce[ 0 ] ?? MAX_DOTS } unlimited={ atOnce[ 0 ] === null } />
-						<strong>{ limitText( atOnce[ 0 ], String ) }</strong>
+				<div className="vs-premium__charts">
+					{ perHour }
+					<div className="vs-premium__pair">
+						{ concurrent }
+						{ start }
 					</div>
-					<div className="vs-premium__row is-up">
-						<span className="vs-premium__plan">{ up.name }</span>
-						<Dots lit={ atOnce[ 1 ] ?? MAX_DOTS } unlimited={ atOnce[ 1 ] === null } />
-						<strong>{ limitText( atOnce[ 1 ], String ) }</strong>
-					</div>
-					{ atOnce[ 1 ] > MAX_DOTS && <small>{ sprintf( /* translators: %d: dots */ __( 'One dot each, up to %d drawn.', 'vocalstack' ), MAX_DOTS ) }</small> }
 				</div>
-
-				<div className="vs-premium__metric">
-					<h3>
-						{ __( 'New transcriptions per hour', 'vocalstack' ) }
-						{ hourFactor && <span className="vs-premium__chip">{ sprintf( /* translators: 1: how many times more, 2: plan name */ __( '%1$s more with %2$s', 'vocalstack' ), hourFactor, up.name ) }</span> }
-					</h3>
-					{ hourRows.map( ( r, i ) => (
-						<div key={ i } className={ [ 'vs-premium__row', r.up && 'is-up', r.you && 'is-you' ].filter( Boolean ).join( ' ' ) }>
-							<span className="vs-premium__plan">
-								{ r.plan }
-								{ r.note && <em>{ r.note }</em> }
-							</span>
-							<Bar value={ r.value } most={ mostPerHour } />
-							<strong>{ limitText( r.value, String ) }</strong>
-						</div>
-					) ) }
-				</div>
-
-				{ faster && ! compact && (
-					<div className="vs-premium__metric vs-premium__speed">
-						<h3>{ __( 'Live transcriptions start', 'vocalstack' ) }</h3>
-						<div className="vs-premium__speeds">
-							<span>
-								<span className="vs-premium__plan">{ cur.name }</span>
-								{ START[ cur.warmStart ] ?? cur.warmStart }
-							</span>
-							<span className="is-up">
-								<svg viewBox="0 0 24 24" aria-hidden="true">
-									<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />
-								</svg>
-								<span className="vs-premium__plan">{ up.name }</span>
-								{ START[ up.warmStart ] ?? up.warmStart }
-							</span>
-						</div>
-						<small>{ __( 'A warm engine starts transcribing sooner than a cold one.', 'vocalstack' ) }</small>
-					</div>
-				) }
 			</div>
 
 			{ ! compact && more.length > 0 && (
-				<ul className="vs-premium__more">
-					{ more.map( ( [ label, a, b, format, unlimited ] ) => (
-						<li key={ label }>
-							<span>{ label }</span>
-							<s>{ limitText( a, format, unlimited ) }</s>
-							<b>{ limitText( b, format, unlimited ) }</b>
-						</li>
-					) ) }
-				</ul>
+				<div className="vs-premium__more">
+					<h3>{ sprintf( /* translators: %s: plan name */ __( 'Also with %s', 'vocalstack' ), up.name ) }</h3>
+					<ul>
+						{ more.map( ( [ label, a, b, format, unlimited ] ) => (
+							<li key={ label }>
+								<span>{ label }</span>
+								<s>
+									<span className="screen-reader-text">{ __( 'Now:', 'vocalstack' ) } </span>
+									{ limitText( a, format, unlimited ) }
+								</s>
+								<b>
+									<span className="screen-reader-text">{ sprintf( /* translators: %s: plan name */ __( 'With %s:', 'vocalstack' ), up.name ) } </span>
+									{ limitText( b, format, unlimited ) }
+								</b>
+							</li>
+						) ) }
+					</ul>
+				</div>
 			) }
-
-			<footer className="vs-premium__cta">
-				<a className="vs-premium__button" href={ url } target="_blank" rel="noopener noreferrer">
-					{ sprintf( /* translators: %s: plan name */ __( 'Upgrade to %s', 'vocalstack' ), up.name ) }
-					<span aria-hidden="true">→</span>
-					<span className="screen-reader-text">{ __( '(opens in a new tab)', 'vocalstack' ) }</span>
-				</a>
-			</footer>
 		</section>
 	);
 }
