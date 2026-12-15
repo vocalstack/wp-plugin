@@ -61,7 +61,7 @@ async function transcription( root, config, view, audio ) {
 		// Opened from a search hit: start at the line that was found.
 		const start = parseFloat( root.dataset.vocalstackStart ?? '' );
 		// "Show the video": the transcription's picture, where it has one this browser can show.
-		const shown = config.video !== false && data.video ? await mountVideo( audio, data.video, { start: Number.isFinite( start ) ? start : 0 } ) : null;
+		const shown = config.video !== false && data.video ? await mountVideo( audio, data.video, { start: Number.isFinite( start ) ? start : 0, audioUrl: data.audioUrl } ) : null;
 		const media = shown?.media ?? audio;
 		if ( ! root.isConnected ) {
 			shown?.media?.pause?.();

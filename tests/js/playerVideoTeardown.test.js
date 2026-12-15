@@ -66,3 +66,35 @@ test( 'a YouTube video that refuses embedding just after it is ready keeps the a
 	expect( audio.hidden ).toBe( false );
 	expect( document.querySelector( '.vocalstack-player__video' ) ).toBeNull();
 } );
+
+test( 'a YouTube video refused when Play is pressed plays the audio instead, from the same place', async () => {
+	let events = null;
+	window.YT = {
+		Player: class {
+			constructor( el, opts ) {
+				events = opts.events;
+				this.getCurrentTime = () => 42;
+				this.playVideo = () => events.onError( { data: 150 } );
+				this.destroy = () => {};
+				setTimeout( () => opts.events.onReady(), 0 );
+			}
+		},
+	};
+	window.HTMLMediaElement.prototype.play = () => Promise.resolve();
+	document.body.innerHTML = '<div id="r"><audio data-part="media"></audio></div>';
+	const audio = document.querySelector( 'audio' );
+	const shown = await mountVideo( audio, { kind: 'youtube', id: '1D8URFzXlmk' }, { audioUrl: 'https://api.example/a.mp3' } );
+	expect( audio.hidden ).toBe( true );
+	shown.media.play(); // YouTube refuses now.
+	expect( document.querySelector( '.vocalstack-player__video' ) ).toBeNull();
+	expect( audio.hidden ).toBe( false );
+	expect( audio.getAttribute( 'src' ) ).toBe( 'https://api.example/a.mp3' );
+	// What follows the player (the transcript, the language menu) now follows the audio.
+	audio.dispatchEvent( new window.Event( 'loadedmetadata' ) );
+	expect( audio.currentTime ).toBe( 42 );
+	let heard = 0;
+	shown.media.addEventListener( 'timeupdate', () => heard++ );
+	audio.dispatchEvent( new window.Event( 'timeupdate' ) );
+	expect( heard ).toBe( 1 );
+	expect( shown.media.currentTime ).toBe( 42 );
+} );

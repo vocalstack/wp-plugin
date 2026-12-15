@@ -140,34 +140,100 @@ export class YouTubeMedia extends Wrapped {
 	}
 
 	get currentTime() {
+		if ( this.audio ) {
+			return this.audio.currentTime;
+		}
 		return Math.max( 0, ( this.player.getCurrentTime?.() ?? 0 ) - this.offset );
 	}
 
 	set currentTime( t ) {
+		if ( this.audio ) {
+			this.audio.currentTime = t;
+			return;
+		}
 		this.player.seekTo( Number( t ) + this.offset, true );
 		this.emit( 'seeked' );
 		this.emit( 'timeupdate' );
 	}
 
 	get paused() {
-		return this.isPaused;
+		return this.audio ? this.audio.paused : this.isPaused;
 	}
 
 	get ended() {
-		return this.isEnded;
+		return this.audio ? this.audio.ended : this.isEnded;
 	}
 
 	get duration() {
+		if ( this.audio ) {
+			return this.audio.duration;
+		}
 		return Math.max( 0, ( this.player.getDuration?.() ?? 0 ) - this.offset );
 	}
 
+	get hidden() {
+		return this.audio ? this.audio.hidden : this.el.hidden;
+	}
+
+	set hidden( value ) {
+		if ( this.audio ) {
+			this.audio.hidden = value;
+		} else {
+			this.el.hidden = value;
+		}
+	}
+
 	play() {
+		if ( this.audio ) {
+			return this.audio.play();
+		}
 		this.player.playVideo();
 		return Promise.resolve();
 	}
 
 	pause() {
+		if ( this.audio ) {
+			this.audio.pause();
+			return;
+		}
 		this.player.pauseVideo();
+	}
+
+	/**
+	 * YouTube refused to play this video after its player was shown (an age
+	 * check, an embedding block on play): play VocalStack's audio instead, from
+	 * the same place. Whatever follows this object (the transcript, the language
+	 * menu) carries on with the audio.
+	 *
+	 * @param {HTMLMediaElement} audio The widget's audio element.
+	 * @param {string}           url   The transcription's audio.
+	 */
+	fallback( audio, url ) {
+		if ( this.audio || ! url ) {
+			return;
+		}
+		const at = this.currentTime;
+		this.gone();
+		this.el.remove();
+		this.audio = audio;
+		[ 'play', 'playing', 'pause', 'ended', 'seeked', 'timeupdate', 'loadedmetadata', 'error' ].forEach( ( type ) =>
+			audio.addEventListener( type, () => {
+				this.error = audio.error;
+				this.emit( type );
+			} )
+		);
+		audio.addEventListener(
+			'loadedmetadata',
+			() => {
+				if ( at > 0 ) {
+					audio.currentTime = at;
+				}
+			},
+			{ once: true }
+		);
+		audio.src = url;
+		audio.preload = 'metadata';
+		audio.hidden = false;
 	}
 
 	/** The player left the page (a Search or Playlist widget opened another): stop it and everything following it. */
@@ -218,10 +284,11 @@ export class YouTubeMedia extends Wrapped {
  * @param {HTMLMediaElement} audio   The widget's audio element (left in place, unused, when the video shows).
  * @param {Object}           video   `/widgets/player/source`'s `video`.
  * @param {Object}           [opts]
- * @param {number}           [opts.start] Second of the transcript to start at.
+ * @param {number}           [opts.start]    Second of the transcript to start at.
+ * @param {string}           [opts.audioUrl] The transcription's audio, if YouTube refuses later.
  * @return {Promise<{media: Object, element: HTMLElement}|null>} What plays, or null to keep the audio.
  */
-export async function mountVideo( audio, video, { start = 0 } = {} ) {
+export async function mountVideo( audio, video, { start = 0, audioUrl = '' } = {} ) {
 	const offset = Math.max( 0, Number( video?.offset ) || 0 );
 	if ( video?.kind === 'file' && video.url ) {
 		const el = document.createElement( 'video' );
@@ -256,6 +323,7 @@ export async function mountVideo( audio, video, { start = 0 } = {} ) {
 		const holder = document.createElement( 'div' );
 		wrap.appendChild( holder );
 		audio.before( wrap );
+		let shown = false;
 		try {
 			const YT = await loadYouTube();
 			let media = null;
@@ -270,8 +338,15 @@ export async function mountVideo( audio, video, { start = 0 } = {} ) {
 							setTimeout( resolve, REFUSAL_MS );
 						},
 						onStateChange: ( event ) => media?.state( event.data ),
-						// Embedding refused (101, 150) or the video gone: the audio plays instead.
-						onError: () => reject( new Error( 'unavailable' ) ),
+						// Embedding refused (101, 150) or the video gone: the audio plays
+						// instead (before it is shown, or later, when Play is pressed).
+						onError: () => {
+							if ( shown ) {
+								media?.fallback( audio, audioUrl );
+							} else {
+								reject( new Error( 'unavailable' ) );
+							}
+						},
 					},
 				} );
 				setTimeout( () => reject( new Error( 'timeout' ) ), LOAD_MS + REFUSAL_MS );
@@ -280,6 +355,7 @@ export async function mountVideo( audio, video, { start = 0 } = {} ) {
 				media.gone();
 				return null;
 			}
+			shown = true;
 			audio.hidden = true;
 			return { media, element: wrap };
 		} catch {
