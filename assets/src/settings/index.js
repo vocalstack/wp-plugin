@@ -58,7 +58,13 @@ function Screen( { route, connected, onConnection } ) {
 			return <DashboardScreen connected={ connected } />;
 		case 'transcriptions':
 			// #/transcriptions/new opens the list with New transcription open.
-			return route.id && route.id !== 'new' ? <TranscriptionDetail key={ route.id } id={ route.id } /> : <TranscriptionsList key={ route.id } startNew={ route.id === 'new' } />;
+			if ( route.id && route.id !== 'new' ) return <TranscriptionDetail key={ route.id } id={ route.id } />;
+			return (
+				<>
+					<PremiumOffer compact />
+					<TranscriptionsList key={ route.id } startNew={ route.id === 'new' } />
+				</>
+			);
 		case 'broadcasts':
 			return route.id ? <BroadcastDetail key={ route.id } id={ route.id } /> : <BroadcastsList />;
 		case 'live':
@@ -77,7 +83,12 @@ function Screen( { route, connected, onConnection } ) {
 		case 'support':
 			return <SupportScreen key={ route.id } id={ route.id } />;
 		default:
-			return <SettingsScreen section={ route.id || 'account' } onConnection={ onConnection } />;
+			return (
+				<>
+					{ connected && ( route.id || 'account' ) === 'account' && <PremiumOffer compact /> }
+					<SettingsScreen section={ route.id || 'account' } onConnection={ onConnection } />
+				</>
+			);
 	}
 }
 
