@@ -71,7 +71,7 @@ final class SettingsPage {
 	 * The VocalStack mark as a data URI. WordPress repaints SVG menu icons in
 	 * the admin colour scheme, so it matches the other menu icons.
 	 */
-	private static function icon(): string {
+	public static function icon(): string {
 		$svg = file_get_contents( VOCALSTACK_DIR . 'assets/images/mark-white.svg' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
 		return $svg ? 'data:image/svg+xml;base64,' . base64_encode( $svg ) : 'dashicons-microphone'; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- The data URI WordPress expects for menu icons.
 	}

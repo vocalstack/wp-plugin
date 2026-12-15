@@ -25,10 +25,17 @@ final class Plugin {
 	 * Register every hook.
 	 */
 	public static function boot(): void {
+		Updates::register();
 		Media::register();
 		Jobs::register();
 		Lock::register();
 		Metadata::register();
+		// A newer major version is out: only the update screen, and the jobs
+		// already running, until the plugin is updated.
+		if ( Updates::locked() ) {
+			Updates::register_locked();
+			return;
+		}
 		Rest\Routes::register();
 		Rest\Proxy::register();
 		Rest\AdminRoutes::register();

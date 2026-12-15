@@ -42,6 +42,10 @@ final class Jobs {
 	 * @return array<string, mixed>|\WP_Error The attachment's data, or why it did not start.
 	 */
 	public static function start( int $id, ?array $settings = null ) {
+		// Turned off until updated: automatic transcription of uploads stops too.
+		if ( Updates::locked() ) {
+			return new \WP_Error( 'vocalstack_update_required', __( 'Update the VocalStack plugin to transcribe again.', 'vocalstack' ), array( 'status' => 426 ) );
+		}
 		if ( ! Media::is_transcribable( $id ) ) {
 			return new \WP_Error( 'vocalstack_not_media', __( 'Only audio and video can be transcribed.', 'vocalstack' ), array( 'status' => 400 ) );
 		}
