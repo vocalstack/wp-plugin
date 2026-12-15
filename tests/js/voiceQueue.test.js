@@ -143,4 +143,24 @@ describe( 'VoiceQueue picking a line live', () => {
 		queue.el.end();
 		expect( heard() ).toEqual( [ 's1p0', 's2p0', 's3p0' ] );
 	} );
+
+	it( 'does not repeat a piece when the wait for the rest of a line ends while paused', () => {
+		queue.push( clip( 1, 0, true ) );
+		queue.el.end(); // Waiting for the rest of line 1.
+		queue.pause();
+		jest.advanceTimersByTime( HOLD_MS + 1000 ); // The wait ends while paused.
+		queue.resume();
+		expect( heard() ).toEqual( [ 's1p0' ] );
+		queue.push( clip( 2 ) );
+		expect( heard() ).toEqual( [ 's1p0', 's2p0' ] );
+	} );
+
+	it( 'does not repeat a piece when voiceStatus done closes the line while paused', () => {
+		queue.push( clip( 1, 0, true ) );
+		queue.el.end();
+		queue.pause();
+		queue.close( 1 );
+		queue.resume();
+		expect( heard() ).toEqual( [ 's1p0' ] );
+	} );
 } );

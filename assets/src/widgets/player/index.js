@@ -154,6 +154,18 @@ async function broadcast( root, config, view, media ) {
 	};
 	const rerenderLive = () => raw.forEach( ( s ) => view?.upsert( shown( s ) ) );
 
+	/** Stop the original live audio, if it plays (the translation's voice takes over). */
+	const stopLiveAudio = () => {
+		if ( ! audio ) {
+			return;
+		}
+		audio.stop();
+		audio = null;
+		listener?.send( { type: 'subscribe.update', audio: false } );
+		listen.setAttribute( 'aria-pressed', 'false' );
+		listen.textContent = __( 'Listen live', 'vocalstack' );
+	};
+
 	/**
 	 * A listener picked a line while hearing a voice live: play it if it was
 	 * spoken, else ask VocalStack to speak it next (once per line, after a moment).
@@ -164,6 +176,8 @@ async function broadcast( root, config, view, media ) {
 		if ( id === null || ! lc ) {
 			return;
 		}
+		// Hearing a line's translation replaces hearing the original live audio.
+		stopLiveAudio();
 		bed?.start();
 		if ( lc.queue.has( id ) ) {
 			wanted = null;
@@ -414,12 +428,8 @@ async function broadcast( root, config, view, media ) {
 			bed?.start();
 		}
 		// Hearing the translation replaces hearing the original live audio.
-		if ( isLive && audio ) {
-			audio.stop();
-			audio = null;
-			listener?.send( { type: 'subscribe.update', audio: false } );
-			listen.setAttribute( 'aria-pressed', 'false' );
-			listen.textContent = __( 'Listen live', 'vocalstack' );
+		if ( isLive ) {
+			stopLiveAudio();
 		}
 	} );
 
@@ -433,7 +443,9 @@ async function broadcast( root, config, view, media ) {
 			return;
 		}
 		// The original live audio replaces the spoken translation, and already holds
-		// the music and room sound: pause the voice (its pause hushes the background).
+		// the music and room sound: pause the voice (its pause hushes the background),
+		// and forget a line asked for, so its voice doesn't start over the audio.
+		wanted = null;
 		if ( lc?.queue.playing ) {
 			lc.queue.pause();
 		}

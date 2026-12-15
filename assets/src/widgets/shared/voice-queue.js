@@ -169,7 +169,7 @@ export default class VoiceQueue {
 		clearTimeout( this.holdTimer );
 		this.holding = null;
 		if ( ! this.playingNow ) {
-			this.starved = false;
+			// Paused: resume() reads on from the next clip, or waits for one (not the last again).
 			return;
 		}
 		if ( this.index + 1 < this.items.length ) {
