@@ -22,10 +22,30 @@ final class BalanceTest extends TestCase {
 		$this->assertSame( 'Pay as you go', $summary['plan'] );
 	}
 
-	public function test_the_plan_id_says_whether_several_files_may_start_at_once(): void {
-		$this->assertSame( 'payg', Balance::summarize( $this->vs->billing )['planId'] );
-		$billing         = $this->vs->billing;
-		$billing['plan'] = null;
+	public function test_the_plan_and_how_many_it_runs_at_once(): void {
+		// Whatever VocalStack says, passed on as it is: none of these numbers is in the plugin.
+		$limit   = 7;
+		$running = 3;
+		$billing = $this->vs->billing;
+
+		$billing['limitsUsage'] = array(
+			'concurrentLimit' => $limit,
+			'running'         => $running,
+			'createdLastHour' => $running,
+		);
+		$summary                = Balance::summarize( $billing );
+		$this->assertSame( 'payg', $summary['planId'] );
+		$this->assertSame( $limit, $summary['concurrentLimit'] );
+		$this->assertSame( $running, $summary['running'] );
+
+		// Without usage, the plan's limit; without either, no limit.
+		unset( $billing['limitsUsage'] );
+		$billing['limits'] = array( 'concurrentTranscriptions' => $limit );
+		$this->assertSame( $limit, Balance::summarize( $billing )['concurrentLimit'] );
+		$this->assertSame( 0, Balance::summarize( $billing )['running'] );
+		$billing['limits'] = null;
+		$billing['plan']   = null;
+		$this->assertNull( Balance::summarize( $billing )['concurrentLimit'] );
 		$this->assertSame( '', Balance::summarize( $billing )['planId'] );
 	}
 

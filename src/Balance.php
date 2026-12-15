@@ -63,6 +63,15 @@ final class Balance {
 	}
 
 	/**
+	 * A positive whole number, or null.
+	 *
+	 * @param mixed $value The value.
+	 */
+	private static function int_or_null( $value ): ?int {
+		return is_numeric( $value ) && (int) $value > 0 ? (int) $value : null;
+	}
+
+	/**
 	 * The parts of a BillingView the page shows.
 	 *
 	 * @param array<string, mixed> $billing The answer.
@@ -80,20 +89,23 @@ final class Balance {
 			return (int) floor( max( 0, $balance ) / $per_hour * 60 );
 		};
 		return array(
-			'enabled'        => $enabled,
-			'balance'        => $balance,
-			'fileMinutes'    => $minutes( 'filePerHour' ),
-			'liveMinutes'    => $minutes( 'livePerHour' ),
-			'minimumMinutes' => (int) round( ( (int) ( $rates['minimumSeconds'] ?? 0 ) ) / 60 ),
-			'canStart'       => (bool) ( $billing['canStart'] ?? true ),
-			'canStartLive'   => (bool) ( $billing['canStartLive'] ?? true ),
-			'startBlock'     => $billing['startBlock'] ?? null,
-			'inGrace'        => (bool) ( $billing['inGrace'] ?? false ),
-			'plan'           => (string) ( $billing['plan']['name'] ?? '' ),
-			// `payg` transcribes one Media Library file at a time from the plugin.
-			'planId'         => (string) ( $billing['plan']['id'] ?? '' ),
-			'topUpUrl'       => (string) ( $billing['topUpUrl'] ?? Settings::dashboard_url() . '/billing' ),
-			'fetchedAt'      => gmdate( 'c' ),
+			'enabled'         => $enabled,
+			'balance'         => $balance,
+			'fileMinutes'     => $minutes( 'filePerHour' ),
+			'liveMinutes'     => $minutes( 'livePerHour' ),
+			'minimumMinutes'  => (int) round( ( (int) ( $rates['minimumSeconds'] ?? 0 ) ) / 60 ),
+			'canStart'        => (bool) ( $billing['canStart'] ?? true ),
+			'canStartLive'    => (bool) ( $billing['canStartLive'] ?? true ),
+			'startBlock'      => $billing['startBlock'] ?? null,
+			'inGrace'         => (bool) ( $billing['inGrace'] ?? false ),
+			'plan'            => (string) ( $billing['plan']['name'] ?? '' ),
+			'planId'          => (string) ( $billing['plan']['id'] ?? '' ),
+			// How many transcriptions the plan runs at once (null: no limit),
+			// and how many are running: more files than that wait their turn.
+			'concurrentLimit' => self::int_or_null( $billing['limitsUsage']['concurrentLimit'] ?? $billing['limits']['concurrentTranscriptions'] ?? null ),
+			'running'         => (int) ( $billing['limitsUsage']['running'] ?? 0 ),
+			'topUpUrl'        => (string) ( $billing['topUpUrl'] ?? Settings::dashboard_url() . '/billing' ),
+			'fetchedAt'       => gmdate( 'c' ),
 		);
 	}
 }

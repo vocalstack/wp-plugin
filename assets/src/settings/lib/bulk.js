@@ -1,23 +1,30 @@
 /**
  * Bulk actions on the Media Library tab: which selected files an action
- * applies to, the plan check for transcribing several at once, and running
- * the per-file requests a few at a time.
+ * applies to, how a batch runs on the plan, and running the per-file
+ * requests a few at a time.
  */
-import { __ } from '@wordpress/i18n';
-
 export const PENDING = [ 'queued', 'fetching', 'cropping', 'transcribing' ];
 
 /** Errors that are about one file: the others can still start. */
 const FILE_ERRORS = [ 'vocalstack_not_media', 'vocalstack_no_file', 'rest_forbidden' ];
 
 /**
- * The plan that transcribes one file at a time: Pay as you go. Unknown when
- * the balance could not be read (a key without billing access), and then the
- * bulk action is not refused here.
+ * How a batch of files will run on the account's plan: VocalStack runs as
+ * many at once as the plan allows and the rest wait their turn there. Every
+ * number comes from VocalStack (`/balance`), so a plan change shows here as is.
+ * Null when all start at once, or the plan's limit is unknown.
  *
  * @param {Object|null} balance The `/balance` answer, or null.
+ * @param {number}      count   How many files are starting.
+ * @return {{limit: number, now: number, wait: number, upgrade: boolean}|null} The plan's limit, how many start now, how many wait, and whether Premium is worth mentioning.
  */
-export const onlyOneAtATime = ( balance ) => balance?.enabled !== false && balance?.planId === 'payg';
+export function queueNote( balance, count ) {
+	const limit = Number( balance?.concurrentLimit );
+	if ( ! Number.isFinite( limit ) || limit <= 0 ) return null;
+	const free = Math.max( 0, limit - Math.max( 0, Number( balance?.running ) || 0 ) );
+	if ( count <= free ) return null;
+	return { limit, now: free, wait: count - free, upgrade: balance?.planId === 'payg' };
+}
 
 /**
  * What transcribing the selected rows would do.
@@ -86,5 +93,3 @@ export function transcriptsText( items ) {
 		.map( ( i ) => `${ i.title }\n${ '='.repeat( Math.max( 3, i.title.length ) ) }\n\n${ i.transcript.trim() }\n` )
 		.join( '\n\n' );
 }
-
-export const premiumMessage = () => __( 'Transcribing several files at once is a Premium feature. On Pay as you go, transcribe one file at a time, or upgrade to Premium.', 'vocalstack' );

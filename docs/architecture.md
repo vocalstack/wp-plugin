@@ -124,6 +124,19 @@ the plugin's own routes (`Jobs::start`) pass it only to users with
 keep errors as message strings, so `errorMessage()` remembers the offer by
 message and `ErrorNotice` shows it.
 
+Plan limits are VocalStack's, never the plugin's (WordPress.org guideline 5:
+no paid locks in plugin code). The Media Library's bulk Transcribe starts
+every file; VocalStack runs as many at once as the plan allows and queues the
+rest. The tab only explains this, from `/balance` (`concurrentLimit`,
+`running`, `planId`, read from the billing answer's `limitsUsage`).
+
+`Updates` compares this version with the one WordPress's own update check
+found on WordPress.org (`update_plugins` transient). A newer major version
+locks the plugin (`Plugin::boot` registers only `Updates::register_locked`,
+`Media`, `Jobs`, `Lock` and `Metadata`; `Jobs::start` refuses). Automatic
+updates are offered, never switched on: the WordPress.org plugin team asks
+plugins not to change update settings.
+
 ## Styling a theme can override
 
 1. **Classes and custom properties.** Every widget uses `vocalstack-*` BEM

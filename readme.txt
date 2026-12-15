@@ -4,7 +4,7 @@ Tags: transcription, captions, podcast, speech to text, subtitles
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.7.0
+Stable tag: 0.8.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -99,6 +99,11 @@ In Settings, press Change next to the workspace and pick another one in VocalSta
 One-click Connect needs a site served over https (or a local site on localhost). On a plain http site, paste an API key.
 
 == Changelog ==
+
+= 0.8.0 =
+* Media Library tab: tick several files (or all on the page) to transcribe, stop, edit (title, caption and description of each, in one dialog) or download their transcripts as one text file. When more files start than your VocalStack plan transcribes at once, the tab says how many start now and how many wait their turn at VocalStack.
+* Out-of-date warnings: a new patch version is mentioned on the Plugins and VocalStack screens, a new minor version is a warning on every admin screen (dismissible until the next one), and a new major version turns the plugin off until it is updated: the VocalStack page leads to the update, widgets and transcripts are hidden from visitors, and no new transcription starts (those already running finish). The newer version comes from WordPress's own update check.
+* An offer to turn on WordPress's automatic updates for VocalStack, on the VocalStack and Plugins screens. The plugin never turns them on by itself.
 
 = 0.7.0 =
 * When VocalStack refuses something because of your plan (a file too large, a recording too long, too many at once, out of credit), the message names the plan that allows more and links to it.

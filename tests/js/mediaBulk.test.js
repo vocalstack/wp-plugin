@@ -3,7 +3,7 @@
  */
 jest.mock( '@wordpress/i18n', () => ( { __: ( s ) => s } ), { virtual: true } );
 
-import { onlyOneAtATime, runEach, stopTargets, transcribeTargets, transcriptsText } from '../../assets/src/settings/lib/bulk';
+import { queueNote, runEach, stopTargets, transcribeTargets, transcriptsText } from '../../assets/src/settings/lib/bulk';
 
 const rows = [
 	{ id: 1, state: '' },
@@ -14,15 +14,19 @@ const rows = [
 ];
 
 describe( 'transcribing several files', () => {
-	it( 'is refused on Pay as you go only', () => {
-		expect( onlyOneAtATime( { enabled: true, planId: 'payg' } ) ).toBe( true );
-		expect( onlyOneAtATime( { enabled: true, planId: 'premium' } ) ).toBe( false );
-		expect( onlyOneAtATime( { enabled: true, planId: 'custom-acme' } ) ).toBe( false );
-		// Billing off: nothing is charged, nothing to upgrade.
-		expect( onlyOneAtATime( { enabled: false, planId: 'payg' } ) ).toBe( false );
-		// The plan could not be read (a key without billing access, an older cached answer).
-		expect( onlyOneAtATime( null ) ).toBe( false );
-		expect( onlyOneAtATime( { enabled: true } ) ).toBe( false );
+	it( 'says how many start now and how many wait, from the plan VocalStack reports', () => {
+		// Arbitrary: the plugin has no limit of its own.
+		const limit = 7;
+		const plan = ( running, planId = 'payg' ) => ( { enabled: true, planId, concurrentLimit: limit, running } );
+		expect( queueNote( plan( 0 ), limit ) ).toBeNull();
+		expect( queueNote( plan( 0 ), limit + 4 ) ).toEqual( { limit, now: limit, wait: 4, upgrade: true } );
+		expect( queueNote( plan( 2 ), limit ) ).toEqual( { limit, now: limit - 2, wait: 2, upgrade: true } );
+		expect( queueNote( plan( limit + 1 ), 3 ) ).toEqual( { limit, now: 0, wait: 3, upgrade: true } );
+		// Premium is mentioned only to Pay as you go accounts.
+		expect( queueNote( plan( 0, 'premium' ), limit + 1 ).upgrade ).toBe( false );
+		// No limit, or it could not be read: nothing to say, and nothing is held back.
+		expect( queueNote( { enabled: true, planId: 'payg', concurrentLimit: null }, 100 ) ).toBeNull();
+		expect( queueNote( null, 100 ) ).toBeNull();
 	} );
 
 	it( 'starts the selected files that are not running, and those with a transcript only when asked', () => {

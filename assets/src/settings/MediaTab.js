@@ -12,7 +12,7 @@ import { addQueryArgs } from '@wordpress/url';
 import { errorMessage } from './lib/api';
 import { dashboardUrl } from './lib/config';
 import { ErrorNotice } from './components/ui';
-import { PENDING, onlyOneAtATime, premiumMessage, runEach, stopTargets, transcribeTargets, transcriptsText } from './lib/bulk';
+import { PENDING, queueNote, runEach, stopTargets, transcribeTargets, transcriptsText } from './lib/bulk';
 const PER_PAGE = 20;
 const POLL_MS = 3000;
 
@@ -224,8 +224,9 @@ export default function MediaTab() {
 	 *
 	 * @param {string}        action 'transcribe' or 'stop'.
 	 * @param {Array<Object>} items  The rows.
+	 * @param {Object|null}   note   How the plan runs them (queueNote), for transcribe.
 	 */
-	const runBulk = async ( action, items ) => {
+	const runBulk = async ( action, items, note = null ) => {
 		setBulkBusy( action );
 		setReport( null );
 		setError( '' );
@@ -252,7 +253,8 @@ export default function MediaTab() {
 			: [];
 		let level = 'success';
 		if ( failed.length ) level = ok ? 'warning' : 'error';
-		setReport( { status: level, text, items: [ ...failed, ...more ], stoppedBy: !! stoppedBy } );
+		const queued = note && ok > 1 ? queueText( note, ok ) : '';
+		setReport( { status: level, text: queued ? `${ text } ${ queued }` : text, items: [ ...failed, ...more ], stoppedBy: !! stoppedBy, premium: !! queued && note.upgrade } );
 		setBulkBusy( '' );
 		if ( failed.length ) {
 			// A refused start marks the file failed on the server: show what each is now.
@@ -279,16 +281,14 @@ export default function MediaTab() {
 			setReport( { status: 'info', text: __( 'Nothing to transcribe: the selected files are transcribing or already have a transcript.', 'vocalstack' ), items: [] } );
 			return;
 		}
+		// How the plan runs them, from VocalStack's own numbers: said, not enforced here.
+		let note = null;
 		if ( start.length > 1 ) {
 			setBulkBusy( 'transcribe' );
-			const balance = await apiFetch( { path: '/vocalstack/v1/balance' } ).catch( () => null );
-			setBulkBusy( '' );
-			if ( onlyOneAtATime( balance ) ) {
-				setReport( { status: 'warning', text: premiumMessage(), items: [], premium: true } );
-				return;
-			}
+			const balance = await apiFetch( { path: '/vocalstack/v1/balance?fresh=1' } ).catch( () => null );
+			note = queueNote( balance, start.length );
 		}
-		await runBulk( 'transcribe', start );
+		await runBulk( 'transcribe', start, note );
 	};
 
 	const bulkStop = () => {
@@ -380,6 +380,7 @@ export default function MediaTab() {
 						<p>{ report.text }</p>
 						{ report.premium && (
 							<p>
+								{ __( 'Premium transcribes more files at once.', 'vocalstack' ) }{ ' ' }
 								<ExternalLink href={ `${ dashboardUrl }/billing?open=premium` }>{ __( 'Upgrade to Premium', 'vocalstack' ) }</ExternalLink>
 							</p>
 						) }
@@ -580,6 +581,26 @@ export default function MediaTab() {
 			</CardBody>
 		</Card>
 	);
+}
+
+/**
+ * "Your plan transcribes N files at once: X start now, the other Y wait their
+ * turn." The numbers are VocalStack's; `started` caps them when some files
+ * did not start.
+ *
+ * @param {{limit: number, now: number, wait: number}} note    From queueNote.
+ * @param {number}                                    started How many started.
+ */
+function queueText( note, started ) {
+	const now = Math.min( note.now, started );
+	const wait = started - now;
+	if ( wait <= 0 ) return '';
+	const plan = sprintf( /* translators: %d: files at once */ _n( 'Your plan transcribes %d file at once', 'Your plan transcribes %d files at once', note.limit, 'vocalstack' ), note.limit );
+	const rest =
+		now > 0
+			? sprintf( /* translators: 1: files starting now, 2: files waiting */ _n( '%1$d starts now, the other %2$d wait their turn.', '%1$d start now, the other %2$d wait their turn.', now, 'vocalstack' ), now, wait )
+			: sprintf( /* translators: %d: files waiting */ _n( 'others are running, so this one waits its turn.', 'others are running, so these %d wait their turn.', wait, 'vocalstack' ), wait );
+	return `${ plan }: ${ rest }`;
 }
 
 /**
