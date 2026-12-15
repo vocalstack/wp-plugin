@@ -67,8 +67,12 @@ async function transcription( root, config, view, audio ) {
 			media.preload = 'metadata';
 			media.hidden = false;
 		}
-		// A YouTube video starts at the line itself (its player was told where).
-		if ( Number.isFinite( start ) && shown?.element.tagName !== 'DIV' ) {
+		// A YouTube video starts at the line itself (its player was told where); a
+		// video file is already read (mountVideo waited for it): go there now.
+		if ( Number.isFinite( start ) && shown?.element.tagName === 'VIDEO' ) {
+			media.currentTime = start;
+			media.play?.().catch( () => {} );
+		} else if ( Number.isFinite( start ) && ! shown ) {
 			media.addEventListener(
 				'loadedmetadata',
 				() => {

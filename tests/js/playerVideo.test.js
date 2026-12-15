@@ -122,3 +122,30 @@ describe( 'YouTubeMedia', () => {
 		delete window.YT;
 	} );
 } );
+
+describe( 'a video transcribed from a later point', () => {
+	it( 'starts at the transcribed part once mounted (its metadata already read)', async () => {
+		window.HTMLMediaElement.prototype.canPlayType = () => 'maybe';
+		const created = document.createElement.bind( document );
+		let video = null;
+		jest.spyOn( document, 'createElement' ).mockImplementation( ( tag ) => {
+			const el = created( tag );
+			if ( tag === 'video' ) {
+				video = el;
+				let t = 0;
+				Object.defineProperty( el, 'currentTime', { get: () => t, set: ( v ) => ( t = v ) } );
+				setTimeout( () => {
+					Object.defineProperty( el, 'readyState', { value: 1 } );
+					el.dispatchEvent( new window.Event( 'loadedmetadata' ) );
+				}, 0 );
+			}
+			return el;
+		} );
+		const shown = await mountVideo( audioEl(), { kind: 'file', url: 'https://api.example/v.mp4', mime: 'video/mp4', offset: 60 } );
+		expect( video.currentTime ).toBe( 60 );
+		expect( shown.media.currentTime ).toBe( 0 );
+		// A search hit at 42 s of the transcript.
+		shown.media.currentTime = 42;
+		expect( video.currentTime ).toBe( 102 );
+	} );
+} );

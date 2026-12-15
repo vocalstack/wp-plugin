@@ -39,6 +39,10 @@
 		"speakers": {
 			"type": "boolean",
 			"default": true
+		},
+		"video": {
+			"type": "boolean",
+			"default": true
 		}
 	},
 	"supports": {

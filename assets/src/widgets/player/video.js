@@ -89,7 +89,15 @@ class ShiftedVideo extends Wrapped {
 				this.emit( type );
 			} )
 		);
-		video.addEventListener( 'loadedmetadata', () => video.currentTime < offset && ( video.currentTime = offset ), { once: true } );
+		// Start at the transcribed part: at once when the metadata is already read
+		// (mountVideo waits for it), else when it is.
+		if ( video.readyState >= 1 ) {
+			if ( video.currentTime < offset ) {
+				video.currentTime = offset;
+			}
+		} else {
+			video.addEventListener( 'loadedmetadata', () => video.currentTime < offset && ( video.currentTime = offset ), { once: true } );
+		}
 	}
 
 	get currentTime() {

@@ -35,6 +35,10 @@
 		"limit": {
 			"type": "integer",
 			"default": 0
+		},
+		"video": {
+			"type": "boolean",
+			"default": true
 		}
 	},
 	"supports": {
