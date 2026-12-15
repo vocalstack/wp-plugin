@@ -4,7 +4,7 @@ Tags: transcription, captions, podcast, speech to text, subtitles
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.0
+Stable tag: 0.8.1
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -100,6 +100,11 @@ In Settings, press Change next to the workspace and pick another one in VocalSta
 One-click Connect needs a site served over https (or a local site on localhost). On a plain http site, paste an API key.
 
 == Changelog ==
+
+= 0.8.1 =
+* A new major version turns the plugin off only on sites that can install it. A site whose PHP or WordPress is too old for it, or that can't update plugins from its dashboard (deployed by its host or from git), gets a warning that says what's in the way, which can be put away until the next version.
+* The plan comparison also shows on the Transcriptions list and Settings → Account.
+* No translations load while the plugin starts (WordPress 6.7+ notes that in debug logs).
 
 = 0.8.0 =
 * Media Library tab: tick several files (or all on the page) to transcribe, stop, edit (title, caption and description of each, in one dialog) or download their transcripts as one text file. When more files start than your VocalStack plan transcribes at once, the tab says how many start now and how many wait their turn at VocalStack.
