@@ -1794,14 +1794,31 @@ $vsa-mono: Menlo, Consolas, monospace;
 			font-weight: 600;
 		}
 
+		h4 {
+			margin: 0 0 2px;
+			color: var(--vs-ink-3);
+			font-size: 11px;
+			font-weight: 600;
+			letter-spacing: 0.06em;
+			text-transform: uppercase;
+		}
+
 		ul {
-			display: grid;
-			grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-			gap: 0 28px;
 			margin: 0;
 			padding: 0;
 			list-style: none;
 		}
+	}
+
+	/* One column per group, so related rows sit together. */
+	&__groups {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		gap: 18px 28px;
+		margin-top: 12px;
+	}
+
+	&__more {
 
 		li {
 			display: flex;

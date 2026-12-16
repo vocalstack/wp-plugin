@@ -186,23 +186,30 @@ export default function PremiumOffer( { compact = false } ) {
 		price = sprintf( /* translators: %s: monthly price */ __( '%s a month.', 'vocalstack' ), money( up.priceMonth ) );
 	}
 
-	// The rest of what changes, each only when the next plan has more.
+	// The rest of what changes, each only when the next plan has more, in
+	// groups that belong together (sizes, what is kept, search, billing).
+	const SIZE = __( 'Uploads', 'vocalstack' );
+	const KEPT = __( 'Storage', 'vocalstack' );
+	const SEARCH = __( 'Search and AI', 'vocalstack' );
+	const BILLING = __( 'Billing', 'vocalstack' );
 	const more = [
-		[ __( 'Files up to', 'vocalstack' ), cur.limits.maxFileBytes, up.limits.maxFileBytes, bytes ],
-		[ __( 'Recordings up to', 'vocalstack' ), cur.limits.maxTranscriptionSeconds, up.limits.maxTranscriptionSeconds, hours ],
-		[ __( 'Audio kept', 'vocalstack' ), cur.limits.retentionAudioDays, up.limits.retentionAudioDays, days, __( 'For good', 'vocalstack' ) ],
-		[ __( 'Video kept', 'vocalstack' ), cur.limits.retentionVideoDays, up.limits.retentionVideoDays, days, __( 'For good', 'vocalstack' ) ],
-		[ __( 'Searches by meaning', 'vocalstack' ), cur.limits.vectorSearchesPerHour, up.limits.vectorSearchesPerHour, ( v ) => sprintf( /* translators: %d: searches */ __( '%d an hour', 'vocalstack' ), v ) ],
-		[ __( 'AI answers', 'vocalstack' ), cur.limits.questionsPerDay, up.limits.questionsPerDay, ( v ) => sprintf( /* translators: %d: answers */ __( '%d a day', 'vocalstack' ), v ) ],
-	].filter( ( [ , a, b ] ) => a !== null && a !== undefined && ( b === null || b > a ) );
+		[ SIZE, __( 'Files up to', 'vocalstack' ), cur.limits.maxFileBytes, up.limits.maxFileBytes, bytes ],
+		[ SIZE, __( 'Recordings up to', 'vocalstack' ), cur.limits.maxTranscriptionSeconds, up.limits.maxTranscriptionSeconds, hours ],
+		[ KEPT, __( 'Audio kept', 'vocalstack' ), cur.limits.retentionAudioDays, up.limits.retentionAudioDays, days, __( 'For good', 'vocalstack' ) ],
+		[ KEPT, __( 'Video kept', 'vocalstack' ), cur.limits.retentionVideoDays, up.limits.retentionVideoDays, days, __( 'For good', 'vocalstack' ) ],
+		[ SEARCH, __( 'Searches by meaning', 'vocalstack' ), cur.limits.vectorSearchesPerHour, up.limits.vectorSearchesPerHour, ( v ) => sprintf( /* translators: %d: searches */ __( '%d an hour', 'vocalstack' ), v ) ],
+		[ SEARCH, __( 'AI answers', 'vocalstack' ), cur.limits.questionsPerDay, up.limits.questionsPerDay, ( v ) => sprintf( /* translators: %d: answers */ __( '%d a day', 'vocalstack' ), v ) ],
+	].filter( ( [ , , a, b ] ) => a !== null && a !== undefined && ( b === null || b > a ) );
 	if ( cur.minimumSeconds > up.minimumSeconds ) {
 		more.push( [
+			BILLING,
 			__( 'Minimum charge', 'vocalstack' ),
 			cur.minimumSeconds,
 			up.minimumSeconds,
 			( s ) => ( s ? sprintf( /* translators: %d: minutes */ _n( '%d minute', '%d minutes', Math.round( s / 60 ), 'vocalstack' ), Math.round( s / 60 ) ) : __( 'None', 'vocalstack' ) ),
 		] );
 	}
+	const groups = [ SIZE, KEPT, SEARCH, BILLING ].map( ( name ) => [ name, more.filter( ( r ) => r[ 0 ] === name ) ] ).filter( ( [ , rows ] ) => rows.length );
 
 	const chip = ( ratio ) => ratio && <span className="vs-premium__chip">{ sprintf( /* translators: 1: how many times more, 2: plan name */ __( '%1$s more with %2$s', 'vocalstack' ), ratio, up.name ) }</span>;
 	const nowTag = <span className="vs-premium__now">{ __( 'Your limit now', 'vocalstack' ) }</span>;
@@ -311,21 +318,28 @@ export default function PremiumOffer( { compact = false } ) {
 			{ ! compact && more.length > 0 && (
 				<div className="vs-premium__more">
 					<h3>{ sprintf( /* translators: %s: plan name */ __( 'Also with %s', 'vocalstack' ), up.name ) }</h3>
-					<ul>
-						{ more.map( ( [ label, a, b, format, unlimited ] ) => (
-							<li key={ label }>
-								<span>{ label }</span>
-								<s>
-									<span className="screen-reader-text">{ __( 'Now:', 'vocalstack' ) } </span>
-									{ limitText( a, format, unlimited ) }
-								</s>
-								<b>
-									<span className="screen-reader-text">{ sprintf( /* translators: %s: plan name */ __( 'With %s:', 'vocalstack' ), up.name ) } </span>
-									{ limitText( b, format, unlimited ) }
-								</b>
-							</li>
+					<div className="vs-premium__groups">
+						{ groups.map( ( [ name, rows ] ) => (
+							<div key={ name } className="vs-premium__group">
+								<h4>{ name }</h4>
+								<ul>
+									{ rows.map( ( [ , label, a, b, format, unlimited ] ) => (
+										<li key={ label }>
+											<span>{ label }</span>
+											<s>
+												<span className="screen-reader-text">{ __( 'Now:', 'vocalstack' ) } </span>
+												{ limitText( a, format, unlimited ) }
+											</s>
+											<b>
+												<span className="screen-reader-text">{ sprintf( /* translators: %s: plan name */ __( 'With %s:', 'vocalstack' ), up.name ) } </span>
+												{ limitText( b, format, unlimited ) }
+											</b>
+										</li>
+									) ) }
+								</ul>
+							</div>
 						) ) }
-					</ul>
+					</div>
 				</div>
 			) }
 		</section>
