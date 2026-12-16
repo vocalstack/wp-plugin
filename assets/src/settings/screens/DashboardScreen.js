@@ -4,7 +4,7 @@
  */
 import apiFetch from '@wordpress/api-fetch';
 import { Button, Card, CardBody, CardHeader, Notice, Spinner } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
+import { createInterpolateElement, useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { languageInfo, SPEAKER_OPTIONS, useLanguages } from '../lib/account';
 import { vs, wp } from '../lib/api';
@@ -282,6 +282,16 @@ function duration( minutes ) {
 	return sprintf( /* translators: %s: minutes */ _n( '%s minute', '%s minutes', minutes, 'vocalstack' ), minutes.toLocaleString() );
 }
 
+/** One kind of minutes the credit buys, as a badge: "15 minutes · file transcription". */
+function MinutesBadge( { kind, amount, label } ) {
+	return (
+		<span className={ `vsa-dash__minutes is-${ kind }` }>
+			<b>{ amount }</b>
+			<span>{ label }</span>
+		</span>
+	);
+}
+
 /**
  * The credit left, and what it buys: file and live minutes come out of the
  * same credit, so they are one sentence with "or", not two counts.
@@ -300,11 +310,13 @@ function Credit( { balance } ) {
 		if ( file === 0 ) {
 			note = __( 'Add credit to keep transcribing.', 'vocalstack' );
 		} else if ( file !== null && live !== null ) {
-			note = sprintf(
-				/* translators: 1: e.g. "15 minutes" of file transcription, 2: e.g. "5 minutes" of live transcription */
-				__( 'Enough for %1$s of files, or %2$s live.', 'vocalstack' ),
-				duration( file ),
-				duration( live )
+			note = createInterpolateElement(
+				/* translators: <file/> and <live/> become badges such as "15 minutes · files" and "5 minutes · live". */
+				__( 'Enough for <file/> or <live/>', 'vocalstack' ),
+				{
+					file: <MinutesBadge kind="file" amount={ duration( file ) } label={ __( 'file transcription', 'vocalstack' ) } />,
+					live: <MinutesBadge kind="live" amount={ duration( live ) } label={ __( 'live transcription', 'vocalstack' ) } />,
+				}
 			);
 		}
 	}

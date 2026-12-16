@@ -1077,6 +1077,43 @@ $vsa-mono: Menlo, Consolas, monospace;
 		justify-content: space-between;
 	}
 
+	/* The two kinds of minutes, as badges the eye finds at once. */
+	&__minutes {
+		display: inline-flex;
+		gap: 6px;
+		align-items: center;
+		margin: 2px 2px;
+		padding: 3px 10px;
+		border: 1px solid;
+		border-radius: 999px;
+		font-size: 12px;
+		white-space: nowrap;
+
+		b {
+			font-weight: 700;
+		}
+
+		&::before {
+			content: "";
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: currentColor;
+		}
+
+		&.is-file {
+			border-color: #b8cfe6;
+			background: #eef4fa;
+			color: #245b8f;
+		}
+
+		&.is-live {
+			border-color: #f3b3a8;
+			background: #fff4f1;
+			color: #b53c28;
+		}
+	}
+
 	&__credit-share {
 		display: block;
 		margin-top: 2px;
