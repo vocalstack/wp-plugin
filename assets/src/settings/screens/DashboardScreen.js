@@ -276,7 +276,7 @@ export default function DashboardScreen( { connected } ) {
 /** "15 minutes", or "about 2.5 hours" from 120 minutes on. */
 function duration( minutes ) {
 	if ( minutes >= 120 ) {
-		const h = Math.round( minutes / 6 ) / 10;
+		const h = minutes >= 6000 ? Math.round( minutes / 60 ) : Math.round( minutes / 6 ) / 10;
 		return sprintf( /* translators: %s: hours */ __( 'about %s hours', 'vocalstack' ), h.toLocaleString() );
 	}
 	return sprintf( /* translators: %s: minutes */ _n( '%s minute', '%s minutes', minutes, 'vocalstack' ), minutes.toLocaleString() );
@@ -297,7 +297,9 @@ function Credit( { balance } ) {
 		value = money( balance.balance );
 		const file = balance.fileMinutes;
 		const live = balance.liveMinutes;
-		if ( file !== null && live !== null ) {
+		if ( file === 0 ) {
+			note = __( 'Add credit to keep transcribing.', 'vocalstack' );
+		} else if ( file !== null && live !== null ) {
 			note = sprintf(
 				/* translators: 1: e.g. "15 minutes" of file transcription, 2: e.g. "5 minutes" of live transcription */
 				__( 'Enough for %1$s of files, or %2$s live.', 'vocalstack' ),
@@ -319,7 +321,7 @@ function Credit( { balance } ) {
 			</span>
 			<span className="vsa-dash__stat-note">
 				{ note || ' ' }
-				{ note && balance?.enabled && <span className="vsa-dash__credit-share">{ __( 'Files and live share this credit: using one leaves less of the other.', 'vocalstack' ) }</span> }
+				{ note && balance?.enabled && balance.fileMinutes > 0 && <span className="vsa-dash__credit-share">{ __( 'Files and live share this credit: using one leaves less of the other.', 'vocalstack' ) }</span> }
 			</span>
 		</div>
 	);
