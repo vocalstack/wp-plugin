@@ -66,7 +66,6 @@ export default function DashboardScreen( { connected } ) {
 	const onAir = broadcasts.filter( ( b ) => b.liveState );
 	const running = all.filter( ( r ) => r.running ).length;
 	const [ mediaAll, mediaDone, mediaPending, mediaNone, mediaFailed ] = data.media;
-	const minutes = ( n ) => ( n === null || n === undefined ? __( 'Unlimited', 'vocalstack' ) : n.toLocaleString() );
 
 	return (
 		<div className="vsa-dash">
@@ -106,8 +105,7 @@ export default function DashboardScreen( { connected } ) {
 			) }
 
 			<div className="vsa-dash__stats">
-				<Stat to="/settings/account" label={ __( 'File minutes left', 'vocalstack' ) } value={ connected && data.balance ? minutes( data.balance.fileMinutes ) : '—' } />
-				<Stat to="/settings/account" label={ __( 'Live minutes left', 'vocalstack' ) } value={ connected && data.balance ? minutes( data.balance.liveMinutes ) : '—' } />
+				<Credit balance={ connected ? data.balance : null } />
 				<Stat
 					to="/transcriptions"
 					label={ __( 'Transcriptions', 'vocalstack' ) }
@@ -271,6 +269,58 @@ export default function DashboardScreen( { connected } ) {
 					</CardBody>
 				</Card>
 			</div>
+		</div>
+	);
+}
+
+/** "15 minutes", or "about 2.5 hours" from 120 minutes on. */
+function duration( minutes ) {
+	if ( minutes >= 120 ) {
+		const h = Math.round( minutes / 6 ) / 10;
+		return sprintf( /* translators: %s: hours */ __( 'about %s hours', 'vocalstack' ), h.toLocaleString() );
+	}
+	return sprintf( /* translators: %s: minutes */ _n( '%s minute', '%s minutes', minutes, 'vocalstack' ), minutes.toLocaleString() );
+}
+
+/**
+ * The credit left, and what it buys: file and live minutes come out of the
+ * same credit, so they are one sentence with "or", not two counts.
+ */
+function Credit( { balance } ) {
+	const money = ( v ) => v.toLocaleString( undefined, { style: 'currency', currency: 'USD' } );
+	let value = '—';
+	let note = '';
+	if ( balance && ! balance.enabled ) {
+		value = __( 'Unlimited', 'vocalstack' );
+		note = __( 'Transcription is free on this plan.', 'vocalstack' );
+	} else if ( balance ) {
+		value = money( balance.balance );
+		const file = balance.fileMinutes;
+		const live = balance.liveMinutes;
+		if ( file !== null && live !== null ) {
+			note = sprintf(
+				/* translators: 1: e.g. "15 minutes" of file transcription, 2: e.g. "5 minutes" of live transcription */
+				__( 'Enough for %1$s of files, or %2$s live.', 'vocalstack' ),
+				duration( file ),
+				duration( live )
+			);
+		}
+	}
+	return (
+		<div className="vsa-dash__stat vsa-dash__credit">
+			<span className="vsa-dash__stat-label">{ __( 'Credit left', 'vocalstack' ) }</span>
+			<span className="vsa-dash__credit-row">
+				<span className="vsa-dash__stat-value">{ value }</span>
+				{ balance?.enabled && (
+					<Button variant={ balance.canStart ? 'secondary' : 'primary' } size="small" href={ balance.topUpUrl } target="_blank" rel="noreferrer">
+						{ __( 'Add credit', 'vocalstack' ) }
+					</Button>
+				) }
+			</span>
+			<span className="vsa-dash__stat-note">
+				{ note || ' ' }
+				{ note && balance?.enabled && <span className="vsa-dash__credit-share">{ __( 'Files and live share this credit: using one leaves less of the other.', 'vocalstack' ) }</span> }
+			</span>
 		</div>
 	);
 }

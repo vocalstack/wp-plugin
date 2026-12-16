@@ -1056,6 +1056,33 @@ $vsa-mono: Menlo, Consolas, monospace;
 		}
 	}
 
+	/* Credit left: twice as wide, the money first, then what it buys. */
+	&__credit {
+		grid-column: span 2;
+
+		@media (max-width: 600px) {
+			grid-column: auto;
+		}
+
+		&:hover {
+			border-color: #dcdcde;
+			box-shadow: none;
+		}
+	}
+
+	&__credit-row {
+		display: flex;
+		gap: 12px;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	&__credit-share {
+		display: block;
+		margin-top: 2px;
+		color: #8c8f94;
+	}
+
 	&__stat-label {
 		font-size: 11px;
 		font-weight: 600;
