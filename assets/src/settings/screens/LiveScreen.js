@@ -157,6 +157,12 @@ export default function LiveScreen( { broadcastId = '' } ) {
 					<CardBody>
 						<div className="vsa-form">
 							<RadioControl label={ __( 'Record from', 'vocalstack' ) } hideLabelFromVision selected={ source } options={ sources } onChange={ setSource } />
+							{ source === 'tab' && (
+								<p className="vsa-muted">
+									{ __( 'Transcribing tabs often? The VocalStack browser extension does it from any tab, without this page open.', 'vocalstack' ) }{ ' ' }
+									<ExternalLink href="https://vocalstack.com/live-transcription-browser-extension/">{ __( 'Get the browser extension', 'vocalstack' ) }</ExternalLink>
+								</p>
+							) }
 							{ source === 'stream' && (
 								<TextControl
 									label={ __( 'Stream address', 'vocalstack' ) }
@@ -172,6 +178,10 @@ export default function LiveScreen( { broadcastId = '' } ) {
 								rtmp ? (
 									<div className="vsa-form">
 										<p className="vsa-muted">{ __( 'In your streaming software, stream to this server with this key, then press Start.', 'vocalstack' ) }</p>
+										<p className="vsa-muted">
+											{ __( 'Using OBS? The VocalStack plugin for OBS transcribes from inside OBS, with no server or key to copy.', 'vocalstack' ) }{ ' ' }
+											<ExternalLink href="https://github.com/vocalstack/obs-plugin">{ __( 'Get the OBS plugin', 'vocalstack' ) }</ExternalLink>
+										</p>
 										<CopyField label={ __( 'Server', 'vocalstack' ) } value={ rtmp.serverUrl } />
 										{ rtmp.streamKey && <CopyField label={ __( 'Stream key', 'vocalstack' ) } value={ rtmp.streamKey } /> }
 									</div>
