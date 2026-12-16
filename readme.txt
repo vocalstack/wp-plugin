@@ -4,7 +4,7 @@ Tags: transcription, captions, podcast, speech to text, subtitles
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.1
+Stable tag: 0.8.2
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -100,6 +100,9 @@ In Settings, press Change next to the workspace and pick another one in VocalSta
 One-click Connect needs a site served over https (or a local site on localhost). On a plain http site, paste an API key.
 
 == Changelog ==
+
+= 0.8.2 =
+* An account with a saved card but auto top-up off sees a clear ask to turn it on, on the Dashboard and in Settings → Account, with a button to the VocalStack page where it's switched on. It goes away once auto top-up is on.
 
 = 0.8.1 =
 * A new major version turns the plugin off only on sites that can install it. A site whose PHP or WordPress is too old for it, or that can't update plugins from its dashboard (deployed by its host or from git), gets a warning that says what's in the way, which can be put away until the next version.

@@ -12,6 +12,7 @@ import { broadcastRow } from '../lib/broadcast';
 import { when } from '../lib/format';
 import { navigate } from '../lib/router';
 import { txRow } from '../lib/tx';
+import AutoTopUpNotice from '../components/AutoTopUpNotice';
 import PremiumOffer from '../components/PremiumOffer';
 import { Chip, RowIcon } from '../components/ui';
 
@@ -82,6 +83,8 @@ export default function DashboardScreen( { connected } ) {
 						: __( 'Transcribe, broadcast and translate your audio and video with VocalStack.', 'vocalstack' ) }
 				</div>
 			</div>
+
+			{ connected && <AutoTopUpNotice balance={ data.balance } /> }
 
 			{ connected && <PremiumOffer /> }
 

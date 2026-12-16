@@ -49,6 +49,19 @@ final class BalanceTest extends TestCase {
 		$this->assertSame( '', Balance::summarize( $billing )['planId'] );
 	}
 
+	public function test_auto_top_up_is_offered_only_when_a_card_allows_it_and_it_is_off(): void {
+		$billing = $this->vs->billing;
+		$off     = static function ( ?bool $available, bool $enabled = false ) use ( $billing ) {
+			$billing['autoTopUp'] = null === $available ? null : compact( 'available', 'enabled' );
+			return Balance::summarize( $billing )['autoTopUpOff'];
+		};
+		$this->assertTrue( $off( true ) );
+		$this->assertFalse( $off( true, true ) );
+		$this->assertFalse( $off( false ) );
+		$this->assertFalse( $off( null ) );
+		$this->assertStringEndsWith( '/billing/payment', Balance::summarize( $billing )['autoTopUpUrl'] );
+	}
+
 	public function test_a_negative_balance_leaves_no_minutes(): void {
 		$billing            = $this->vs->billing;
 		$billing['balance'] = -2.5;

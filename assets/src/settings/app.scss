@@ -1927,3 +1927,45 @@ $vsa-mono: Menlo, Consolas, monospace;
 		transition: none;
 	}
 }
+
+/* Auto top-up is off although a card is saved: a clear ask, brand coral. */
+.vs-autotopup {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	margin: 0 0 20px;
+	padding: 14px 18px;
+	border: 1px solid #f3b3a8;
+	border-left: 4px solid #c9452f;
+	border-radius: 8px;
+	background: #fff4f1;
+
+	&__text {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: 2px;
+		color: #1e1e1e;
+
+		strong {
+			font-size: 14px;
+		}
+	}
+
+	.components-button.vs-autotopup__button {
+		flex-shrink: 0;
+		background: #c9452f;
+		color: #fff;
+
+		&:hover:not(:disabled),
+		&:focus:not(:disabled) {
+			background: #b53c28;
+			color: #fff;
+		}
+	}
+
+	@media (max-width: 600px) {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+}

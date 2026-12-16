@@ -5,6 +5,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { Button, Card, CardBody, CardHeader, Notice, Spinner } from '@wordpress/components';
 import { useCallback, useEffect, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
+import AutoTopUpNotice from './components/AutoTopUpNotice';
 
 const BLOCKS = {
 	no_credit: __( 'New transcriptions are refused until you add credit.', 'vocalstack' ),
@@ -89,6 +90,7 @@ export default function BalanceCard( { onReconnect, reconnecting = false } ) {
 				{ ! data && ! error && <Spinner /> }
 				{ data && (
 					<>
+						<AutoTopUpNotice balance={ data } />
 						{ ! data.canStart && (
 							<Notice status="warning" isDismissible={ false }>
 								{ BLOCKS[ data.startBlock ] ?? __( 'New transcriptions are refused right now.', 'vocalstack' ) }

@@ -107,6 +107,10 @@ final class Balance {
 			'concurrentLimit' => self::int_or_null( $billing['limitsUsage']['concurrentLimit'] ?? $billing['limits']['concurrentTranscriptions'] ?? null ),
 			'running'         => (int) ( $billing['limitsUsage']['running'] ?? 0 ),
 			'topUpUrl'        => (string) ( $billing['topUpUrl'] ?? Settings::dashboard_url() . '/billing' ),
+			// A card is saved and auto top-up can be offered, but it is off:
+			// the page asks to turn it on, so credit never quietly runs out.
+			'autoTopUpOff'    => ! empty( $billing['autoTopUp']['available'] ) && empty( $billing['autoTopUp']['enabled'] ),
+			'autoTopUpUrl'    => Settings::dashboard_url() . '/billing/payment',
 			'fetchedAt'       => gmdate( 'c' ),
 		);
 	}
