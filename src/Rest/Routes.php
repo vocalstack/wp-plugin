@@ -183,6 +183,15 @@ final class Routes {
 		);
 		register_rest_route(
 			self::NS,
+			'/diagnostics',
+			array(
+				'methods'             => 'GET',
+				'callback'            => fn() => rest_ensure_response( array( 'text' => \VocalStack\WP\Diagnostics::text() ) ),
+				'permission_callback' => array( self::class, 'can_view' ),
+			)
+		);
+		register_rest_route(
+			self::NS,
 			'/settings/test',
 			array(
 				'methods'             => 'POST',

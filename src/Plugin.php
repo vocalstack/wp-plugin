@@ -30,6 +30,7 @@ final class Plugin {
 		Jobs::register();
 		Lock::register();
 		Metadata::register();
+		Diagnostics::register();
 		// A newer major version is out: only the update screen, and the jobs
 		// already running, until the plugin is updated.
 		if ( Updates::locked() ) {

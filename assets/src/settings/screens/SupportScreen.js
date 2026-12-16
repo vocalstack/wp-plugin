@@ -5,11 +5,11 @@
  *
  * #/support lists them, #/support/new writes one, #/support/<id> opens one.
  */
-import { Button, Spinner, TextareaControl, TextControl } from '@wordpress/components';
+import { Button, CheckboxControl, Spinner, TextareaControl, TextControl } from '@wordpress/components';
 import { useCallback, useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { arrowLeft, plus } from '@wordpress/icons';
-import { errorMessage, seg, vs } from '../lib/api';
+import { errorMessage, seg, vs, wp } from '../lib/api';
 import config from '../lib/config';
 import { when, whenLong } from '../lib/format';
 import { navigate } from '../lib/router';
@@ -61,9 +61,12 @@ function Requests() {
 				title={ __( 'Support', 'vocalstack' ) }
 				subtitle={ __( 'Questions about transcriptions, billing or this plugin go to the VocalStack team. Answers appear here and by email.', 'vocalstack' ) }
 				actions={
-					<Button variant="primary" icon={ plus } onClick={ () => navigate( '/support/new' ) }>
-						{ __( 'New request', 'vocalstack' ) }
-					</Button>
+					<>
+						<CopyDetails />
+						<Button variant="primary" icon={ plus } onClick={ () => navigate( '/support/new' ) }>
+							{ __( 'New request', 'vocalstack' ) }
+						</Button>
+					</>
 				}
 			/>
 			<ErrorNotice error={ error } />
@@ -109,11 +112,47 @@ function Back() {
 	);
 }
 
+/** Copies this site's details, for an email or a forum post. */
+function CopyDetails() {
+	const [ state, setState ] = useState( '' );
+	const copy = async () => {
+		setState( 'busy' );
+		try {
+			const r = await wp( 'diagnostics' );
+			await window.navigator.clipboard.writeText( String( r?.text ?? '' ) );
+			setState( 'done' );
+		} catch {
+			setState( 'failed' );
+		}
+	};
+	let label = __( 'Copy site details', 'vocalstack' );
+	if ( state === 'done' ) label = __( 'Copied', 'vocalstack' );
+	if ( state === 'failed' ) label = __( 'Could not copy', 'vocalstack' );
+	return (
+		<Button variant="secondary" onClick={ copy } isBusy={ state === 'busy' } disabled={ state === 'busy' }>
+			{ label }
+		</Button>
+	);
+}
+
 function NewRequest() {
 	const [ subject, setSubject ] = useState( '' );
 	const [ message, setMessage ] = useState( '' );
 	const [ busy, setBusy ] = useState( false );
 	const [ error, setError ] = useState( '' );
+	// This site's details (versions, settings, file states, recent failures;
+	// never the key), attached below the message unless unticked.
+	const [ details, setDetails ] = useState( '' );
+	const [ attach, setAttach ] = useState( true );
+	const [ shown, setShown ] = useState( false );
+	useEffect( () => {
+		wp( 'diagnostics' ).then(
+			( r ) => setDetails( String( r?.text ?? '' ) ),
+			() => setDetails( '' )
+		);
+	}, [] );
+	const attached = attach && details ? `\n\n${ details }` : '';
+	const room = MAX_MESSAGE - attached.length;
 	const send = async () => {
 		setBusy( true );
 		setError( '' );
@@ -121,7 +160,7 @@ function NewRequest() {
 			const t = await vs( 'support/tickets', {
 				method: 'POST',
 				idempotent: true,
-				data: { message: message.trim(), ...( subject.trim() ? { subject: subject.trim().replace( /\s+/g, ' ' ).slice( 0, 150 ) } : {} ), ...origin() },
+				data: { message: message.trim().slice( 0, room ) + attached, ...( subject.trim() ? { subject: subject.trim().replace( /\s+/g, ' ' ).slice( 0, 150 ) } : {} ), ...origin() },
 			} );
 			navigate( `/support/${ t.id }` );
 		} catch ( e ) {
@@ -139,10 +178,25 @@ function NewRequest() {
 					value={ message }
 					onChange={ setMessage }
 					rows={ 8 }
-					maxLength={ MAX_MESSAGE }
+					maxLength={ room }
 					help={ __( 'Name the transcription or page it is about, if there is one. Support sees that this came from WordPress, and from which plugin version.', 'vocalstack' ) }
 					__nextHasNoMarginBottom
 				/>
+				{ details && (
+					<div className="vsa-support__details">
+						<CheckboxControl
+							label={ __( 'Include this site’s details', 'vocalstack' ) }
+							help={ __( 'Plugin, WordPress and PHP versions, the plugin’s settings, how many files are in each state and recent failures, so support can answer sooner. Never your API key.', 'vocalstack' ) }
+							checked={ attach }
+							onChange={ setAttach }
+							__nextHasNoMarginBottom
+						/>
+						<Button variant="link" onClick={ () => setShown( ! shown ) } aria-expanded={ shown }>
+							{ shown ? __( 'Hide what is sent', 'vocalstack' ) : __( 'See what is sent', 'vocalstack' ) }
+						</Button>
+						{ shown && <pre className="vsa-support__details-text">{ details }</pre> }
+					</div>
+				) }
 				<ErrorNotice error={ error } />
 				<div>
 					<Button variant="primary" onClick={ send } isBusy={ busy } disabled={ busy || ! message.trim() }>

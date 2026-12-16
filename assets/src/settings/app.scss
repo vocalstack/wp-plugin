@@ -2050,3 +2050,24 @@ $vsa-mono: Menlo, Consolas, monospace;
 		align-items: flex-start;
 	}
 }
+
+/* Support: this site's details, attached to a new request. */
+.vsa-support__details {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	align-items: flex-start;
+
+	&-text {
+		width: 100%;
+		max-height: 260px;
+		margin: 0;
+		padding: 10px 12px;
+		overflow: auto;
+		border: 1px solid #dcdcde;
+		border-radius: 4px;
+		background: #f6f7f7;
+		font-size: 12px;
+		white-space: pre-wrap;
+	}
+}
