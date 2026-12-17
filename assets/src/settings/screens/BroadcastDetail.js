@@ -158,7 +158,7 @@ function Sources( { broadcast, onChange } ) {
 										title={ live ? __( 'A transcription is already on air.', 'vocalstack' ) : undefined }
 										onClick={ () =>
 											run( `start:${ source.id }`, async () => {
-												await vs( `broadcasts/${ seg( broadcast.id ) }/record`, { method: 'POST', idempotent: true, data: { audioSource: source.id } } );
+												await vs( `broadcasts/${ seg( broadcast.id ) }/record`, { method: 'POST', idempotent: true, data: { audioSource: source.id, keepVideo: true } } );
 												onChange();
 											} )
 										}

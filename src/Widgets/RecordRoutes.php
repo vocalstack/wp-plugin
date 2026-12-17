@@ -143,8 +143,10 @@ final class RecordRoutes {
 			$settings += Settings::live();
 		}
 		$fields = array(
-			'name'     => self::name( $widget ),
-			'settings' => $settings,
+			'name'      => self::name( $widget ),
+			'settings'  => $settings,
+			// Keep a stream's video too: VocalStack keeps only the audio unless asked.
+			'keepVideo' => true,
 		);
 		if ( str_starts_with( $source, 'stream:' ) ) {
 			$fields['source'] = array(
@@ -156,7 +158,7 @@ final class RecordRoutes {
 		$who = Policy::visitor();
 		try {
 			$created = $vs->transcriptions->createLive( $fields, wp_generate_uuid4() );
-			$grant   = $vs->transcriptions->start( (string) $created['id'] );
+			$grant   = $vs->transcriptions->start( (string) $created['id'], array( 'keepVideo' => true ) );
 		} catch ( VocalStackException | ConnectionException $e ) {
 			Policy::settle_minutes( $who, $max, 0 );
 			return self::error( $e );

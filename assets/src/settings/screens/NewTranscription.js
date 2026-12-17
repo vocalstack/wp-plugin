@@ -134,7 +134,7 @@ export default function NewTranscription( { onClose, onCreated } ) {
 				const t = await vs( 'transcriptions', {
 					method: 'POST',
 					idempotent: true,
-					data: { url: u, ...( name && urls.length === 1 ? { name } : {} ), ...part, settings: newSettings( { language, speakers, summary, translate } ) },
+					data: { url: u, keepVideo: true, ...( name && urls.length === 1 ? { name } : {} ), ...part, settings: newSettings( { language, speakers, summary, translate } ) },
 				} );
 				first ??= t.id;
 			}
@@ -171,10 +171,11 @@ export default function NewTranscription( { onClose, onCreated } ) {
 				data: {
 					name: name || __( 'Live transcription', 'vocalstack' ),
 					source: fromBrowser ? { kind: 'mic' } : { kind: 'stream', url: url.trim() },
+					keepVideo: true,
 					settings: newSettings( { language, speakers, summary, translate, live: fromBrowser } ),
 				},
 			} );
-			const grant = await vs( `transcriptions/${ seg( t.id ) }/start`, { method: 'POST', idempotent: true, data: {} } );
+			const grant = await vs( `transcriptions/${ seg( t.id ) }/start`, { method: 'POST', idempotent: true, data: { keepVideo: true } } );
 			if ( fromBrowser ) {
 				setRecording( { stream, transcriptionId: t.id, streamUrl: grant.streamUrl } );
 				setBusy( '' );

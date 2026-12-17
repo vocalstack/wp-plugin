@@ -91,6 +91,7 @@ final class SdkTranscriberTest extends \WP_UnitTestCase {
 		$body = json_decode( $request['body'], true );
 		$this->assertSame( 'https://cdn.example.com/a.mp3', $body['url'] );
 		$this->assertSame( 'Episode 1', $body['name'] );
+		$this->assertTrue( $body['keepVideo'], 'Every first-party client asks VocalStack to keep the video.' );
 		$this->assertSame( 'ro', $body['settings']['spokenLanguage'] );
 		$this->assertSame( 'auto', $body['settings']['speakerLabels'] );
 	}

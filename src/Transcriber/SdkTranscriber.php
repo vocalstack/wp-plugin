@@ -99,7 +99,11 @@ final class SdkTranscriber implements Transcriber {
 	 * @throws TranscriberError On failure, or when the answer carries no job.
 	 */
 	public function start( Source $source, string $name, string $idempotency_key, array $settings = array(), array $metadata = array() ): array {
-		$fields = array( 'name' => $name );
+		// Keep the source video too: VocalStack keeps only the audio unless asked.
+		$fields = array(
+			'name'      => $name,
+			'keepVideo' => true,
+		);
 		if ( $settings ) {
 			$fields['settings'] = $settings;
 		}

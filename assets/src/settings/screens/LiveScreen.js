@@ -127,9 +127,9 @@ export default function LiveScreen( { broadcastId = '' } ) {
 			const transcription = await vs( 'transcriptions/live', {
 				method: 'POST',
 				idempotent: true,
-				data: { name: ( name.trim() || defaultName() ).slice( 0, 120 ), source: audio, settings, broadcasts: broadcast ? [ broadcast.id ] : [] },
+				data: { name: ( name.trim() || defaultName() ).slice( 0, 120 ), source: audio, keepVideo: true, settings, broadcasts: broadcast ? [ broadcast.id ] : [] },
 			} );
-			const grant = await vs( `transcriptions/${ seg( transcription.id ) }/start`, { method: 'POST', idempotent: true, data: {} } );
+			const grant = await vs( `transcriptions/${ seg( transcription.id ) }/start`, { method: 'POST', idempotent: true, data: { keepVideo: true } } );
 			setSession( {
 				transcriptionId: transcription.id,
 				name: transcription.name,
